@@ -77,7 +77,7 @@ describe("buildStatus on the fixture files", () => {
     const portal = project(status, "client-portal");
     assert.deepEqual(portal.prs, {
       open: 3,
-      link: "https://github.com/pulls?q=is%3Apr%20is%3Aopen%20repo%3Aacme%2Fclient-portal-web%20repo%3Aacme%2Fclient-portal-api",
+      link: "https://github.com/pulls?q=is%3Apr%20is%3Aopen%20(repo%3Aacme%2Fclient-portal-web%20OR%20repo%3Aacme%2Fclient-portal-api)",
     });
     assert.deepEqual(portal.dependabot, {
       open: 2,

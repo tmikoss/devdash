@@ -140,7 +140,7 @@ function projectPrs(repos: string[], blocks: Map<string, RepoBlock>): Count | nu
     if (!block) return null;
     open += block.pullRequests.totalCount;
   }
-  const query = ["is:pr", "is:open", ...repos.map((repo) => `repo:${repo}`)].join(" ");
+  const query = `is:pr is:open (${repos.map((repo) => `repo:${repo}`).join(" OR ")})`;
   return { open, link: open > 0 ? `https://github.com/pulls?q=${encodeURIComponent(query)}` : null };
 }
 
