@@ -37,11 +37,14 @@ export function buildStatus(config: Config, files: RawFiles, now: Date, previous
   const reviewHealth = health("review", files.review === undefined);
   const previousReview = previous?.cards.find((card) => card.id === "review");
   const reviewCount = files.review?.length ?? previousReview?.value ?? null;
+  const reviewLink = config.review
+    ? `https://github.com/pulls?q=${encodeURIComponent(config.review.query)}`
+    : REVIEW_LINK;
   const review: Card = {
     id: "review",
     label: "Review",
     value: reviewCount,
-    link: reviewCount ? REVIEW_LINK : null,
+    link: reviewCount ? reviewLink : null,
     stale: reviewHealth.stale,
   };
 

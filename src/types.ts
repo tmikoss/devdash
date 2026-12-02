@@ -1,5 +1,6 @@
 export interface Config {
   sentryOrg: string;
+  review?: { query: string };
   projects: ProjectConfig[];
 }
 

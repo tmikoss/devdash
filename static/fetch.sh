@@ -1,0 +1,104 @@
+#!/bin/bash
+set -uo pipefail
+
+DIR="$(cd "$(dirname "$0")" && pwd)"
+DATA="$DIR/data"
+CONFIG="$DIR/projects.json"
+TIMEOUT_SECONDS="${DEVDASH_TIMEOUT_SECONDS:-30}"
+
+log() {
+  echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) devdash: $*" >&2
+}
+
+with_timeout() {
+  "$@" &
+  local pid=$!
+  (sleep "$TIMEOUT_SECONDS" && kill "$pid") > /dev/null 2>&1 &
+  local watcher=$!
+  local status=0
+  wait "$pid" || status=$?
+  kill "$watcher" > /dev/null 2>&1
+  if [ "$status" -eq 143 ]; then
+    echo "$1 timed out after $TIMEOUT_SECONDS s" >&2
+  fi
+  return "$status"
+}
+
+meta_update() {
+  local source=$1 message=${2:-}
+  local meta="$DATA/meta.json"
+  local tmp="$DATA/.meta.json.tmp"
+  local now
+  now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  [ -s "$meta" ] || echo '{"sources":{}}' > "$meta"
+  if [ -z "$message" ]; then
+    jq --arg source "$source" --arg now "$now" \
+      '.sources[$source] = {lastSuccess: $now, lastError: null}' "$meta" > "$tmp"
+  else
+    jq --arg source "$source" --arg now "$now" --arg message "$message" \
+      '.sources[$source] = {lastSuccess: (.sources[$source].lastSuccess // null), lastError: {at: $now, message: $message}}' \
+      "$meta" > "$tmp"
+  fi && mv "$tmp" "$DATA/meta.json" || log "cannot update meta.json for $source"
+}
+
+run_source() {
+  local name=$1 file=$2 fetch=$3
+  local tmp="$DATA/.$file.tmp"
+  local err="$DATA/.$name.err"
+  local status=0
+  (set -euo pipefail && "$fetch") > "$tmp" 2> "$err" || status=$?
+  if [ "$status" -eq 0 ]; then
+    mv "$tmp" "$DATA/$file"
+    meta_update "$name"
+  else
+    local message
+    message=$(tail -n 1 "$err")
+    [ -n "$message" ] || message="failed with exit code $status"
+    log "$name failed: $message"
+    rm -f "$tmp"
+    meta_update "$name" "$message"
+  fi
+  rm -f "$err"
+}
+
+fetch_review() {
+  local query words
+  query=$(jq -r '.review.query // empty' "$CONFIG")
+  if [ -z "$query" ]; then
+    with_timeout gh search prs --review-requested=@me --state=open --limit 100 --json url
+    return
+  fi
+  # gh treats one argument with spaces as a phrase, so the query goes in as separate words.
+  read -r -a words <<< "$query"
+  with_timeout gh search prs --limit 100 --json url -- "${words[@]}"
+}
+
+fetch_github() {
+  local query body
+  local status=0
+  query=$(jq -r '
+    [.projects[].repos // [] | .[]] | unique | to_entries
+    | map("r\(.key): repository(owner: \(.value | split("/")[0] | @json), name: \(.value | split("/")[1] | @json)) {"
+        + " nameWithOwner pullRequests(states: OPEN) { totalCount }"
+        + " vulnerabilityAlerts(states: [OPEN], first: 100) { totalCount nodes { securityVulnerability { severity } } } }")
+    | "query { \(join(" ")) }"' "$CONFIG")
+  body=$(with_timeout gh api graphql -f query="$query") || status=$?
+  # gh exits 1 when one repo block fails, but the body still holds the other repos.
+  if [ "$status" -ne 0 ] && ! printf '%s' "$body" | jq -e '.data != null' > /dev/null 2>&1; then
+    return "$status"
+  fi
+  printf '%s\n' "$body"
+}
+
+for tool in gh jq; do
+  command -v "$tool" > /dev/null || log "$tool is not on PATH ($PATH)"
+done
+
+if [ ! -f "$CONFIG" ]; then
+  log "config file $CONFIG is missing"
+  exit 1
+fi
+
+mkdir -p "$DATA"
+run_source review review.json fetch_review
+run_source github github.json fetch_github

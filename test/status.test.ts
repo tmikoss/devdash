@@ -134,6 +134,18 @@ describe("buildStatus on the fixture files", () => {
     ]);
   });
 
+  it("links the review card to the custom query when the config has one", () => {
+    const custom = buildStatus(
+      { ...config, review: { query: "is:open is:pr review-requested:octo -label:dependencies" } },
+      files(),
+      NOW,
+    );
+    assert.equal(
+      custom.cards[0]?.link,
+      "https://github.com/pulls?q=is%3Aopen%20is%3Apr%20review-requested%3Aocto%20-label%3Adependencies",
+    );
+  });
+
   it("stamps the generation time and the newest data time", () => {
     assert.equal(status.generatedAt, "2026-12-02T13:02:00.000Z");
     assert.equal(status.updatedAt, "2026-12-02T13:00:40.000Z");

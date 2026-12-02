@@ -3,7 +3,10 @@ set -euo pipefail
 
 rm -rf dist
 tsc -p tsconfig.build.json
-cp static/manifest.json static/newtab.html static/newtab.css dist/
+cp static/manifest.json static/newtab.html static/newtab.css static/fetch.sh dist/
+if [ -f projects.json ]; then
+  cp projects.json dist/
+fi
 mkdir dist/fonts
 for weight in Regular Medium SemiBold; do
   cp "node_modules/@ibm/plex-sans/fonts/complete/woff2/IBMPlexSans-$weight.woff2" dist/fonts/
