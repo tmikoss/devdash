@@ -120,6 +120,13 @@ function renderRow(status: DashStatus | null, project: DashProject, kind: "hot" 
     row.append(unknownCell(status?.health.dependabot.lastError ?? "No Dependabot data yet"));
   }
 
+  if (project.builds) {
+    const failed = project.builds.failed;
+    row.append(numberCell(failed > 0 ? String(failed) : "", project.builds.link, failed > 0 ? "alert" : ""));
+  } else {
+    row.append(unknownCell(status?.health.builds.lastError ?? "No build data yet"));
+  }
+
   row.append(renderSentry(project.sentry));
   return row;
 }

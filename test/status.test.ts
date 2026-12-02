@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { buildStatus } from "../src/status.ts";
-import type { Config, GithubRaw, MetaRaw, Project, RawFiles, ReviewRaw, Status } from "../src/types.ts";
+import type { BuildRefs, BuildsRaw, Config, GithubRaw, MetaRaw, Project, RawFiles, ReviewRaw, Status } from "../src/types.ts";
 import { designHours, designSentry, designSentryProjects, timeseries, zeros } from "./fixtures/timeseries.ts";
 
 const fixture = <T>(name: string): T =>
@@ -15,6 +15,7 @@ function files(): RawFiles {
     meta: fixture<MetaRaw>("meta.json"),
     review: fixture<ReviewRaw>("review.json"),
     github: fixture<GithubRaw>("github.json"),
+    builds: fixture<Record<string, BuildsRaw>>("builds.json"),
     sentry: designSentry(NOW),
     sentryProjects: { ...designSentryProjects },
   };
@@ -31,7 +32,7 @@ function project(status: Status, name: string): Project {
 function singleProject(hours: number[], tail: number[]): Project {
   const status = buildStatus(
     { projects: [{ name: "solo", sentry: ["acme/solo"] }] },
-    { sentry: { solo: timeseries(NOW, hours, tail) }, sentryProjects: {} },
+    { builds: {}, sentry: { solo: timeseries(NOW, hours, tail) }, sentryProjects: {} },
     NOW,
   );
   const [only] = status.projects;
@@ -42,20 +43,22 @@ function singleProject(hours: number[], tail: number[]): Project {
 describe("buildStatus on the fixture files", () => {
   const status = buildStatus(config, files(), NOW);
 
-  it("puts spike projects first, then critical-only projects, then config order", () => {
+  it("puts spike projects first, then other attention projects, then config order", () => {
     assert.deepEqual(
       status.projects.map((entry) => entry.name),
-      ["client-portal", "marketing-site", "billing-api", "meter-readings", "mobile-backend", "ops-scripts", "docs-site"],
+      ["client-portal", "marketing-site", "meter-readings", "docs-site", "billing-api", "mobile-backend", "ops-scripts"],
     );
     assert.deepEqual(
       status.projects.map((entry) => entry.attention),
-      [true, true, false, false, false, false, false],
+      [true, true, true, true, false, false, false],
     );
   });
 
   it("writes the reason lines", () => {
     assert.equal(project(status, "client-portal").reason, "Error spike · 19 in the last hour, usually under 1");
     assert.equal(project(status, "marketing-site").reason, "1 critical Dependabot alert");
+    assert.equal(project(status, "meter-readings").reason, "Test failed on main");
+    assert.equal(project(status, "docs-site").reason, "Release failed on v3.0.0");
     assert.equal(project(status, "billing-api").reason, null);
   });
 
@@ -95,7 +98,7 @@ describe("buildStatus on the fixture files", () => {
     github.data.r4.nameWithOwner = "other/client-portal-api";
     const mixed = buildStatus(
       { projects: [{ name: "mixed", repos: ["acme/client-portal-web", "other/client-portal-api"] }] },
-      { github, sentry: {}, sentryProjects: {} },
+      { github, builds: {}, sentry: {}, sentryProjects: {} },
       NOW,
     );
     assert.equal(mixed.projects[0]?.dependabot?.link, "https://github.com/other/client-portal-api/security/dependabot");
@@ -183,6 +186,7 @@ describe("buildStatus with failed sources", () => {
     const status = buildStatus(config, { ...files(), github: undefined }, later, previous);
     assert.deepEqual(project(status, "client-portal").prs, project(previous, "client-portal").prs);
     assert.deepEqual(project(status, "marketing-site").dependabot, project(previous, "marketing-site").dependabot);
+    assert.deepEqual(project(status, "meter-readings").builds, project(previous, "meter-readings").builds);
     assert.equal(status.health.github.stale, true);
     assert.equal(status.health.dependabot.stale, true);
   });
@@ -200,12 +204,19 @@ describe("buildStatus with failed sources", () => {
     assert.equal(status.cards[0]?.stale, true);
   });
 
+  it("keeps the previous build data when a builds file is missing", () => {
+    const status = buildStatus(config, { ...files(), builds: { ...files().builds, "meter-readings": undefined } }, later, previous);
+    assert.deepEqual(project(status, "meter-readings").builds, project(previous, "meter-readings").builds);
+    assert.equal(status.health.builds.stale, true);
+  });
+
   it("marks everything stale and unknown on the very first run with no files", () => {
-    const status = buildStatus(config, { sentry: {}, sentryProjects: {} }, NOW);
+    const status = buildStatus(config, { builds: {}, sentry: {}, sentryProjects: {} }, NOW);
     assert.equal(status.cards[0]?.value, null);
     assert.equal(status.updatedAt, null);
     assert.equal(status.staleAt, null);
     assert.equal(project(status, "billing-api").prs, null);
+    assert.equal(project(status, "billing-api").builds, null);
     assert.equal(project(status, "billing-api").sentry?.series, null);
     assert.equal(status.health.github.stale, true);
     assert.equal(status.health.sentry.stale, true);
@@ -219,6 +230,7 @@ describe("buildStatus with failed sources", () => {
     const status = buildStatus(config, { ...files(), github }, NOW);
     assert.equal(project(status, "client-portal").prs, null);
     assert.equal(project(status, "client-portal").dependabot, null);
+    assert.equal(project(status, "client-portal").builds, null);
     assert.equal(status.health.github.lastError, "Could not resolve to a Repository");
   });
 
@@ -273,7 +285,78 @@ describe("spike rules", () => {
     const status = buildStatus(config, { ...files(), github }, NOW);
     assert.equal(project(status, "billing-api").attention, false);
     assert.equal(project(status, "billing-api").dependabot?.high, 3);
-    assert.equal(status.projects[2]?.name, "billing-api");
+    assert.equal(status.projects[4]?.name, "billing-api");
+  });
+});
+
+describe("failed builds", () => {
+  const status = buildStatus(config, files(), NOW);
+  const withRefs = (name: string, builds: BuildRefs): Project =>
+    project(
+      buildStatus(
+        { projects: config.projects.map((entry) => (entry.name === name ? { ...entry, builds } : entry)) },
+        files(),
+        NOW,
+      ),
+      name,
+    );
+
+  it("counts a failed run on main when a newer branch run succeeds", () => {
+    assert.deepEqual(project(status, "meter-readings").builds, {
+      failed: 1,
+      label: "Test failed on main",
+      link: "https://github.com/acme/meter-readings/actions/runs/3101",
+    });
+  });
+
+  it("clears a failure on main after a newer run of the same workflow succeeds", () => {
+    assert.deepEqual(project(status, "billing-api").builds, { failed: 0, label: null, link: null });
+  });
+
+  it("ignores Dependabot update jobs, cancelled runs, and runs in progress", () => {
+    assert.deepEqual(project(status, "client-portal").builds, { failed: 0, label: null, link: null });
+  });
+
+  it("counts the newest tag run per workflow and uses the repo default branch name", () => {
+    assert.deepEqual(project(status, "docs-site").builds, {
+      failed: 1,
+      label: "Release failed on v3.0.0",
+      link: "https://github.com/acme/docs-site/actions/runs/7102",
+    });
+  });
+
+  it("follows the ref flags of the project", () => {
+    assert.equal(withRefs("billing-api", { main: true, tags: true, branches: true }).builds?.label, "Test failed on feature/export");
+    assert.equal(withRefs("docs-site", { main: true, tags: false, branches: false }).builds?.failed, 0);
+    assert.equal(withRefs("meter-readings", { main: false, tags: true, branches: false }).builds?.failed, 0);
+  });
+
+  it("sums failures across repos and links the newest one", () => {
+    const merged = buildStatus(
+      { projects: [{ name: "pair", repos: ["acme/billing-api", "acme/meter-readings"], builds: { main: true, tags: true, branches: true } }] },
+      {
+        ...files(),
+        builds: { pair: { ...files().builds["billing-api"], ...files().builds["meter-readings"] } },
+      },
+      NOW,
+    );
+    assert.deepEqual(merged.projects[0]?.builds, {
+      failed: 2,
+      label: "2 failed builds",
+      link: "https://github.com/acme/billing-api/actions/runs/1102",
+    });
+  });
+
+  it("puts a failed build ahead of a critical alert in the reason", () => {
+    const builds = files().builds;
+    builds["marketing-site"] = { "acme/marketing-site": [...(builds["meter-readings"]?.["acme/meter-readings"] ?? [])] };
+    const status = buildStatus(config, { ...files(), builds }, NOW);
+    assert.equal(project(status, "marketing-site").reason, "Test failed on main");
+  });
+
+  it("treats a missing builds file as unknown and reports its error", () => {
+    assert.equal(project(status, "ops-scripts").builds, null);
+    assert.equal(status.health.builds.lastError, "gh: Not Found (HTTP 404)");
   });
 });
 

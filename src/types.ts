@@ -7,6 +7,13 @@ export interface ProjectConfig {
   name: string;
   repos?: string[];
   sentry?: string[];
+  builds?: BuildRefs;
+}
+
+export interface BuildRefs {
+  main: boolean;
+  tags: boolean;
+  branches: boolean;
 }
 
 export type ReviewRaw = { url: string }[];
@@ -15,6 +22,8 @@ export type Severity = "CRITICAL" | "HIGH" | "MODERATE" | "LOW";
 
 export interface RepoBlock {
   nameWithOwner: string;
+  defaultBranchRef: { name: string } | null;
+  refs: { nodes: { name: string }[] };
   pullRequests: { totalCount: number };
   vulnerabilityAlerts: {
     totalCount: number;
@@ -32,6 +41,19 @@ export interface GithubRaw {
   data: Record<string, RepoBlock | null> | null;
   errors?: GraphqlError[];
 }
+
+export interface WorkflowRunRaw {
+  name: string;
+  workflow_id: number;
+  head_branch: string | null;
+  event: string;
+  status: string;
+  conclusion: string | null;
+  html_url: string;
+  created_at: string;
+}
+
+export type BuildsRaw = Record<string, WorkflowRunRaw[]>;
 
 export interface SentryBucket {
   timestamp: number;
@@ -61,6 +83,7 @@ export interface RawFiles {
   meta?: MetaRaw;
   review?: ReviewRaw;
   github?: GithubRaw;
+  builds: Record<string, BuildsRaw | undefined>;
   sentry: Record<string, SentryTimeseriesRaw | undefined>;
   sentryProjects: Record<string, SentryProjectRaw | undefined>;
 }
@@ -91,6 +114,12 @@ export interface Alerts {
   link: string | null;
 }
 
+export interface Builds {
+  failed: number;
+  label: string | null;
+  link: string | null;
+}
+
 export interface SentrySeries {
   spike: boolean;
   hours: number[];
@@ -112,6 +141,7 @@ export interface Project {
   reason: string | null;
   prs: Count | null;
   dependabot: Alerts | null;
+  builds: Builds | null;
   sentry?: Sentry;
 }
 
@@ -124,6 +154,7 @@ export interface Status {
   health: {
     github: SourceHealth;
     dependabot: SourceHealth;
+    builds: SourceHealth;
     sentry: SourceHealth;
   };
 }

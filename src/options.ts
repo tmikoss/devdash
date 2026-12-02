@@ -1,4 +1,5 @@
-import type { Config, ProjectConfig } from "./types.ts";
+import { DEFAULT_BUILD_REFS } from "./status.ts";
+import type { BuildRefs, Config, ProjectConfig } from "./types.ts";
 
 const NATIVE_HOST = "dev.devdash.config";
 const NAME_PATTERN = /^[A-Za-z0-9-]+$/;
@@ -8,6 +9,7 @@ interface Draft {
   name: HTMLInputElement;
   repos: string[];
   sentry: string[];
+  builds: BuildRefs;
 }
 
 const drafts = new Map<Element, Draft>();
@@ -81,12 +83,14 @@ function addProject(project: ProjectConfig): HTMLInputElement {
     name,
     repos: [...(project.repos ?? [])],
     sentry: [...(project.sentry ?? [])],
+    builds: { ...(project.builds ?? DEFAULT_BUILD_REFS) },
   };
   row.append(
     handle,
     head,
     picker("GitHub", draft.repos, "github-repos", "owner/repo"),
     picker("Sentry", draft.sentry, "sentry-projects", "org/project"),
+    buildToggles(draft.builds),
   );
   drafts.set(row, draft);
   list.append(row);
@@ -143,6 +147,23 @@ function picker(label: string, values: string[], listId: string, placeholder: st
   return wrap;
 }
 
+function buildToggles(refs: BuildRefs): HTMLElement {
+  const toggle = (key: keyof BuildRefs, text: string): HTMLElement => {
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = refs[key];
+    box.addEventListener("change", () => (refs[key] = box.checked));
+    const label = element("label", "toggle");
+    label.append(box, text);
+    return label;
+  };
+  const body = element("div", "picker-body");
+  body.append(toggle("main", "Default branch"), toggle("tags", "Tags"), toggle("branches", "Other branches"));
+  const wrap = element("div", "picker");
+  wrap.append(element("span", "picker-label", "Builds"), body);
+  return wrap;
+}
+
 function buildConfig(): Config | string {
   const names = new Set<string>();
   const projects: ProjectConfig[] = [];
@@ -157,10 +178,15 @@ function buildConfig(): Config | string {
     if (new Set(draft.sentry.map((entry) => entry.split("/")[0])).size > 1) {
       return `The project "${name}" has Sentry projects from more than one organization.`;
     }
+    const defaultBuilds =
+      draft.builds.main === DEFAULT_BUILD_REFS.main &&
+      draft.builds.tags === DEFAULT_BUILD_REFS.tags &&
+      draft.builds.branches === DEFAULT_BUILD_REFS.branches;
     projects.push({
       name,
       ...(draft.repos.length ? { repos: draft.repos } : {}),
       ...(draft.sentry.length ? { sentry: draft.sentry } : {}),
+      ...(defaultBuilds ? {} : { builds: draft.builds }),
     });
   }
 

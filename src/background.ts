@@ -1,5 +1,6 @@
 import { buildStatus } from "./status.ts";
 import type {
+  BuildsRaw,
   Config,
   GithubRaw,
   MetaRaw,
@@ -45,13 +46,19 @@ async function refresh(): Promise<void> {
   const config = await readJson<Config>("projects.json");
   if (!config) return;
 
+  const repoProjects = config.projects.filter((project) => project.repos?.length);
   const sentryProjects = config.projects.filter((project) => project.sentry?.length);
   const idPaths = sentryProjects.flatMap((project) => project.sentry ?? []);
 
-  const [meta, review, github, sentry, ids, stored] = await Promise.all([
+  const [meta, review, github, builds, sentry, ids, stored] = await Promise.all([
     readJson<MetaRaw>("data/meta.json"),
     readJson<ReviewRaw>("data/review.json"),
     readJson<GithubRaw>("data/github.json"),
+    Promise.all(
+      repoProjects.map(async (project) =>
+        [project.name, await readJson<BuildsRaw>(`data/builds-${project.name}.json`)] as const,
+      ),
+    ),
     Promise.all(
       sentryProjects.map(async (project) =>
         [project.name, await readJson<SentryTimeseriesRaw>(`data/sentry-${project.name}.json`)] as const,
@@ -67,7 +74,14 @@ async function refresh(): Promise<void> {
 
   const status = buildStatus(
     config,
-    { meta, review, github, sentry: Object.fromEntries(sentry), sentryProjects: Object.fromEntries(ids) },
+    {
+      meta,
+      review,
+      github,
+      builds: Object.fromEntries(builds),
+      sentry: Object.fromEntries(sentry),
+      sentryProjects: Object.fromEntries(ids),
+    },
     new Date(),
     stored.status,
   );

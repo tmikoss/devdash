@@ -1,5 +1,8 @@
 import type {
   Alerts,
+  BuildRefs,
+  Builds,
+  BuildsRaw,
   Card,
   Config,
   Count,
@@ -13,7 +16,10 @@ import type {
   SentryTimeseriesRaw,
   SourceHealth,
   Status,
+  WorkflowRunRaw,
 } from "./types.ts";
+
+export const DEFAULT_BUILD_REFS: BuildRefs = { main: true, tags: true, branches: false };
 
 const STALE_AFTER_MS = 6 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -23,6 +29,7 @@ const SPIKE_MIN_LAST_HOUR = 5;
 const SPIKE_MIN_BUCKET = 3;
 const SPIKE_FACTOR = 3;
 const REVIEW_LINK = "https://github.com/pulls/review-requested";
+const FAILED_CONCLUSIONS = new Set(["failure", "timed_out", "startup_failure"]);
 
 export function buildStatus(config: Config, files: RawFiles, now: Date, previous?: Status): Status {
   const health = (key: string, fileMissing: boolean): SourceHealth => {
@@ -56,12 +63,23 @@ export function buildStatus(config: Config, files: RawFiles, now: Date, previous
   const blocks = repoBlocks(github);
 
   const sentryHealths: SourceHealth[] = [];
+  const buildHealths: SourceHealth[] = [];
 
   const projects = config.projects.map((projectConfig): Project => {
     const before = previous?.projects.find((project) => project.name === projectConfig.name);
     const repos = projectConfig.repos ?? [];
     const prs = github ? projectPrs(repos, blocks) : (before?.prs ?? null);
     const dependabot = github ? projectAlerts(repos, blocks) : (before?.dependabot ?? null);
+
+    let builds: Builds | null = { failed: 0, label: null, link: null };
+    if (repos.length) {
+      const raw = files.builds[projectConfig.name];
+      buildHealths.push(health(`builds-${projectConfig.name}`, raw === undefined));
+      builds =
+        raw && github
+          ? projectBuilds(repos, projectConfig.builds ?? DEFAULT_BUILD_REFS, raw, blocks)
+          : (before?.builds ?? null);
+    }
 
     let sentry: Sentry | undefined;
     if (projectConfig.sentry?.length) {
@@ -82,6 +100,8 @@ export function buildStatus(config: Config, files: RawFiles, now: Date, previous
     let reason: string | null = null;
     if (series?.spike) {
       reason = `Error spike · ${sum(series.tail)} in the last hour, ${usually(baseline(series.hours))}`;
+    } else if (builds?.label) {
+      reason = builds.label;
     } else if (critical > 0) {
       reason = `${critical} critical Dependabot alert${critical === 1 ? "" : "s"}`;
     }
@@ -92,6 +112,7 @@ export function buildStatus(config: Config, files: RawFiles, now: Date, previous
       reason,
       prs,
       dependabot,
+      builds,
       ...(sentry ? { sentry } : {}),
     };
   });
@@ -107,7 +128,7 @@ export function buildStatus(config: Config, files: RawFiles, now: Date, previous
     .map(({ project }) => project);
 
   const updated = Math.max(
-    ...[reviewHealth, githubHealth, ...sentryHealths].map((source) =>
+    ...[reviewHealth, githubHealth, ...buildHealths, ...sentryHealths].map((source) =>
       source.lastSuccess === null ? 0 : Date.parse(source.lastSuccess),
     ),
   );
@@ -121,6 +142,7 @@ export function buildStatus(config: Config, files: RawFiles, now: Date, previous
     health: {
       github: { ...githubHealth, lastError: githubHealth.lastError ?? repoError?.message ?? null },
       dependabot: { ...githubHealth, lastError: alertError?.message ?? githubHealth.lastError },
+      builds: combineHealth(buildHealths),
       sentry: combineHealth(sentryHealths),
     },
   };
@@ -167,6 +189,42 @@ function projectAlerts(repos: string[], blocks: Map<string, RepoBlock>): Alerts 
     link = `https://github.com/orgs/${owner}/security/alerts/dependabot?q=${encodeURIComponent(`is:open repo:${names}`)}`;
   }
   return { open, high, critical, link };
+}
+
+function projectBuilds(
+  repos: string[],
+  refs: BuildRefs,
+  raw: BuildsRaw,
+  blocks: Map<string, RepoBlock>,
+): Builds | null {
+  const failed: WorkflowRunRaw[] = [];
+  for (const repo of repos) {
+    const runs = raw[repo];
+    const block = blocks.get(repo.toLowerCase());
+    if (!runs || !block) return null;
+    const tags = new Set(block.refs.nodes.map((tag) => tag.name));
+    const latest = new Map<string, WorkflowRunRaw>();
+    for (const run of runs) {
+      if (run.event === "dynamic" || run.status !== "completed" || run.conclusion === "cancelled") continue;
+      let kind: keyof BuildRefs = "branches";
+      if (run.head_branch === block.defaultBranchRef?.name) kind = "main";
+      else if (run.head_branch !== null && tags.has(run.head_branch)) kind = "tags";
+      if (!refs[kind]) continue;
+      const key = `${run.workflow_id} ${kind === "branches" ? run.head_branch : kind}`;
+      if (!latest.has(key)) latest.set(key, run);
+    }
+    for (const run of latest.values()) {
+      if (run.conclusion !== null && FAILED_CONCLUSIONS.has(run.conclusion)) failed.push(run);
+    }
+  }
+  failed.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  const [newest] = failed;
+  if (!newest) return { failed: 0, label: null, link: null };
+  return {
+    failed: failed.length,
+    label: failed.length === 1 ? `${newest.name} failed on ${newest.head_branch}` : `${failed.length} failed builds`,
+    link: newest.html_url,
+  };
 }
 
 function toSeries(raw: SentryTimeseriesRaw, now: Date): SentrySeries {

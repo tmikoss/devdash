@@ -86,7 +86,9 @@ fetch_github() {
   query=$(jq -r '
     [.projects[].repos // [] | .[]] | unique | to_entries
     | map("r\(.key): repository(owner: \(.value | split("/")[0] | @json), name: \(.value | split("/")[1] | @json)) {"
-        + " nameWithOwner pullRequests(states: OPEN) { totalCount }"
+        + " nameWithOwner defaultBranchRef { name }"
+        + " refs(refPrefix: \"refs/tags/\", first: 100, orderBy: {field: TAG_COMMIT_DATE, direction: DESC}) { nodes { name } }"
+        + " pullRequests(states: OPEN) { totalCount }"
         + " vulnerabilityAlerts(states: [OPEN], first: 100) { totalCount nodes { securityVulnerability { severity } } } }")
     | "query { \(join(" ")) }"' "$CONFIG")
   body=$(with_timeout gh api graphql -f query="$query") || status=$?
@@ -95,6 +97,15 @@ fetch_github() {
     return "$status"
   fi
   printf '%s\n' "$body"
+}
+
+fetch_builds() {
+  local repo
+  for repo in "$@"; do
+    with_timeout gh api "repos/$repo/actions/runs?per_page=100" \
+      | jq --arg repo "$repo" \
+        '{($repo): [.workflow_runs[] | {name, workflow_id, head_branch, event, status, conclusion, html_url, created_at}]}'
+  done | jq -s 'add // {}'
 }
 
 fetch_sentry() {
@@ -131,6 +142,10 @@ catalog_fresh() {
   [ -f "$DATA/$1" ] && [ $(($(date +%s) - $(stat -f %m "$DATA/$1"))) -lt "$CATALOG_MAX_AGE_SECONDS" ]
 }
 
+repo_projects() {
+  jq -r '.projects[] | select((.repos // []) | length > 0) | [.name, (.repos | join(" "))] | @tsv' "$CONFIG"
+}
+
 sentry_projects() {
   jq -r '.projects[] | select((.sentry // []) | length > 0)
     | [.name, (.sentry[0] | split("/")[0]), (.sentry | map(split("/")[1]) | join(" "))] | @tsv' "$CONFIG"
@@ -148,6 +163,11 @@ fi
 mkdir -p "$DATA"
 run_source review review.json fetch_review
 run_source github github.json fetch_github
+
+while IFS=$'\t' read -r name repo_words <&3; do
+  read -r -a repos <<< "$repo_words"
+  run_source "builds-$name" "builds-$name.json" fetch_builds "${repos[@]}"
+done 3< <(repo_projects)
 
 while IFS=$'\t' read -r name org slug_words <&3; do
   read -r -a slugs <<< "$slug_words"

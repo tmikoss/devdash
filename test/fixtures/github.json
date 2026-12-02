@@ -2,11 +2,15 @@
   "data": {
     "r0": {
       "nameWithOwner": "acme/billing-api",
+      "defaultBranchRef": { "name": "main" },
+      "refs": { "nodes": [] },
       "pullRequests": { "totalCount": 1 },
       "vulnerabilityAlerts": { "totalCount": 0, "nodes": [] }
     },
     "r1": {
       "nameWithOwner": "acme/marketing-site",
+      "defaultBranchRef": { "name": "main" },
+      "refs": { "nodes": [] },
       "pullRequests": { "totalCount": 2 },
       "vulnerabilityAlerts": {
         "totalCount": 5,
@@ -21,6 +25,8 @@
     },
     "r2": {
       "nameWithOwner": "acme/meter-readings",
+      "defaultBranchRef": { "name": "main" },
+      "refs": { "nodes": [] },
       "pullRequests": { "totalCount": 0 },
       "vulnerabilityAlerts": {
         "totalCount": 1,
@@ -29,11 +35,15 @@
     },
     "r3": {
       "nameWithOwner": "acme/client-portal-web",
+      "defaultBranchRef": { "name": "main" },
+      "refs": { "nodes": [] },
       "pullRequests": { "totalCount": 2 },
       "vulnerabilityAlerts": { "totalCount": 0, "nodes": [] }
     },
     "r4": {
       "nameWithOwner": "acme/client-portal-api",
+      "defaultBranchRef": { "name": "main" },
+      "refs": { "nodes": [{ "name": "v1.4.1" }, { "name": "v1.4.0" }] },
       "pullRequests": { "totalCount": 1 },
       "vulnerabilityAlerts": {
         "totalCount": 2,
@@ -45,16 +55,22 @@
     },
     "r5": {
       "nameWithOwner": "acme/mobile-backend",
+      "defaultBranchRef": { "name": "main" },
+      "refs": { "nodes": [] },
       "pullRequests": { "totalCount": 0 },
       "vulnerabilityAlerts": { "totalCount": 0, "nodes": [] }
     },
     "r6": {
       "nameWithOwner": "acme/ops-scripts",
+      "defaultBranchRef": { "name": "main" },
+      "refs": { "nodes": [] },
       "pullRequests": { "totalCount": 0 },
       "vulnerabilityAlerts": null
     },
     "r7": {
       "nameWithOwner": "acme/docs-site",
+      "defaultBranchRef": { "name": "master" },
+      "refs": { "nodes": [{ "name": "v3.0.0" }] },
       "pullRequests": { "totalCount": 1 },
       "vulnerabilityAlerts": { "totalCount": 0, "nodes": [] }
     }

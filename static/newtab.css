@@ -34,11 +34,11 @@ a.hit:hover { background: #E1E8F5; }
 .card-label { font-size: 15px; font-weight: 500; }
 
 .scroll { overflow-x: auto; }
-.table { min-width: 820px; display: flex; flex-direction: column; }
+.table { min-width: 932px; display: flex; flex-direction: column; }
 
 .row {
   display: grid;
-  grid-template-columns: minmax(200px, 1.5fr) 96px 150px minmax(360px, 2.6fr);
+  grid-template-columns: minmax(200px, 1.5fr) 96px 150px 96px minmax(360px, 2.6fr);
   column-gap: 16px;
   align-items: center;
 }

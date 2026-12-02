@@ -2,6 +2,16 @@
   "sources": {
     "review": { "lastSuccess": "2026-12-02T13:00:30Z", "lastError": null },
     "github": { "lastSuccess": "2026-12-02T13:00:32Z", "lastError": null },
+    "builds-billing-api": { "lastSuccess": "2026-12-02T13:00:34Z", "lastError": null },
+    "builds-marketing-site": { "lastSuccess": "2026-12-02T13:00:34Z", "lastError": null },
+    "builds-meter-readings": { "lastSuccess": "2026-12-02T13:00:34Z", "lastError": null },
+    "builds-client-portal": { "lastSuccess": "2026-12-02T13:00:35Z", "lastError": null },
+    "builds-mobile-backend": { "lastSuccess": "2026-12-02T13:00:35Z", "lastError": null },
+    "builds-ops-scripts": {
+      "lastSuccess": null,
+      "lastError": { "at": "2026-12-02T13:00:35Z", "message": "gh: Not Found (HTTP 404)" }
+    },
+    "builds-docs-site": { "lastSuccess": "2026-12-02T13:00:36Z", "lastError": null },
     "sentry-billing-api": { "lastSuccess": "2026-12-02T13:00:40Z", "lastError": null },
     "sentry-marketing-site": { "lastSuccess": "2026-12-02T13:00:40Z", "lastError": null },
     "sentry-meter-readings": { "lastSuccess": "2026-12-02T13:00:40Z", "lastError": null },

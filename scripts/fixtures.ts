@@ -1,6 +1,6 @@
-import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { MetaRaw } from "../src/types.ts";
+import type { BuildsRaw, MetaRaw } from "../src/types.ts";
 import { designSentry, designSentryProjects } from "../test/fixtures/timeseries.ts";
 
 const target = process.argv[2] ?? "dist";
@@ -30,6 +30,11 @@ for (const [name, body] of Object.entries(sentry)) {
     name === "ops-scripts"
       ? { lastSuccess: minutesAgo(14), lastError: { at: minutesAgo(0), message: "sentry api: 401 Unauthorized" } }
       : { lastSuccess: minutesAgo(0), lastError: null };
+}
+const builds: Record<string, BuildsRaw> = JSON.parse(readFileSync(new URL("builds.json", fixtures), "utf8"));
+for (const [name, body] of Object.entries(builds)) {
+  write(`builds-${name}.json`, body);
+  meta.sources[`builds-${name}`] = { lastSuccess: minutesAgo(0), lastError: null };
 }
 for (const [key, body] of Object.entries(designSentryProjects)) {
   write(`sentry-project-${key.replace("/", "-")}.json`, body);
