@@ -66,11 +66,11 @@ function renderPage(status: DashStatus | null): void {
   const cards = byId("cards");
   cards.replaceChildren(
     ...(status?.cards ?? []).flatMap((card) => {
-      if (card.value === null) return [];
+      if (!card.value) return [];
       const pill = element(card.link ? "a" : "div", "card");
       if (pill instanceof HTMLAnchorElement && card.link) pill.href = card.link;
       pill.append(
-        element("span", card.stale ? "card-count stale" : "card-count", card.value > 0 ? String(card.value) : ""),
+        element("span", card.stale ? "card-count stale" : "card-count", String(card.value)),
         element("span", "card-label", card.label),
       );
       return [pill];
