@@ -1,0 +1,11 @@
+[
+  "acme/billing-api",
+  "acme/client-portal-api",
+  "acme/client-portal-web",
+  "acme/docs-site",
+  "acme/marketing-site",
+  "acme/meter-readings",
+  "acme/mobile-backend",
+  "acme/ops-scripts",
+  "acme/payments-gateway"
+]

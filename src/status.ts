@@ -16,6 +16,7 @@ import type {
 } from "./types.ts";
 
 const STALE_AFTER_MS = 6 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const BUCKETS_PER_HOUR = 6;
 const HOURLY_BARS = 23;
 const SPIKE_MIN_LAST_HOUR = 5;
@@ -70,7 +71,7 @@ export function buildStatus(config: Config, files: RawFiles, now: Date, previous
       const series = raw ? toSeries(raw, now) : (before?.sentry?.series ?? null);
       sentry = {
         series,
-        link: series && hasErrors(series) ? sentryLink(config, projectConfig, files) : null,
+        link: series && hasErrors(series) ? sentryLink(projectConfig, files) : null,
         stale: sentryHealth.stale,
         lastSuccess: sentryHealth.lastSuccess,
       };
@@ -179,15 +180,15 @@ function toSeries(raw: SentryTimeseriesRaw, now: Date): SentrySeries {
     hours.push(sum(complete.slice(hour * BUCKETS_PER_HOUR, (hour + 1) * BUCKETS_PER_HOUR)));
   }
   const tail = complete.slice(-BUCKETS_PER_HOUR);
-  const midnight = localMidnight(now);
-  const today = sum(values.filter((bucket) => bucket.timestamp >= midnight).map((bucket) => bucket.value));
+  const since = now.getTime() - DAY_MS;
+  const last24h = sum(values.filter((bucket) => bucket.timestamp >= since).map((bucket) => bucket.value));
   const threshold = SPIKE_FACTOR * baseline(hours);
   const lastHour = sum(tail);
   const spike = lastHour >= SPIKE_MIN_LAST_HOUR && lastHour >= threshold;
   const spikeBuckets = spike
     ? tail.flatMap((count, index) => (count >= SPIKE_MIN_BUCKET && count * BUCKETS_PER_HOUR >= threshold ? [index] : []))
     : [];
-  return { spike, hours, tail, spikeBuckets, today };
+  return { spike, hours, tail, spikeBuckets, last24h };
 }
 
 function baseline(hours: number[]): number {
@@ -199,14 +200,17 @@ function usually(value: number): string {
 }
 
 function hasErrors(series: SentrySeries): boolean {
-  return sum(series.hours) + sum(series.tail) + series.today > 0;
+  return sum(series.hours) + sum(series.tail) + series.last24h > 0;
 }
 
-function sentryLink(config: Config, project: ProjectConfig, files: RawFiles): string | null {
-  const org = project.sentryOrg ?? config.sentryOrg;
+function sentryLink(project: ProjectConfig, files: RawFiles): string | null {
+  const paths = project.sentry ?? [];
+  const [first] = paths;
+  if (!first) return null;
+  const org = first.split("/")[0];
   const ids: string[] = [];
-  for (const slug of project.sentry ?? []) {
-    const id = files.sentryProjects[`${org}/${slug}`]?.id;
+  for (const path of paths) {
+    const id = files.sentryProjects[path]?.id;
     if (id === undefined) return null;
     ids.push(id);
   }
@@ -230,12 +234,6 @@ function combineHealth(healths: SourceHealth[]): SourceHealth {
     stale: healths.some((health) => health.stale),
     lastError: healths.find((health) => health.lastError !== null)?.lastError ?? null,
   };
-}
-
-function localMidnight(now: Date): number {
-  const midnight = new Date(now);
-  midnight.setHours(0, 0, 0, 0);
-  return midnight.getTime();
 }
 
 function sum(values: number[]): number {

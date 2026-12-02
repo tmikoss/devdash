@@ -4,7 +4,7 @@ set -euo pipefail
 TARGET="${DEVDASH_DIR:-$HOME/devdash}"
 EXTENSION_ID="pkklalleenmlaglomnfnmehhcpchfnon"
 AGENT_LABEL="dev.devdash.fetch"
-HOST_NAME="dev.devdash.open_config"
+HOST_NAME="dev.devdash.config"
 AGENT="$HOME/Library/LaunchAgents/$AGENT_LABEL.plist"
 HOSTS_DIR="$HOME/Library/Application Support/Google/Chrome/NativeMessagingHosts"
 LOG="$HOME/Library/Logs/devdash.log"
@@ -51,8 +51,8 @@ echo "Loaded launchd agent $AGENT_LABEL. Log: $LOG"
 cat > "$HOSTS_DIR/$HOST_NAME.json" <<EOF
 {
   "name": "$HOST_NAME",
-  "description": "Opens the devdash config in the default text editor.",
-  "path": "$TARGET/open-config.sh",
+  "description": "Saves the devdash config from the options page.",
+  "path": "$TARGET/config-host.sh",
   "type": "stdio",
   "allowed_origins": ["chrome-extension://$EXTENSION_ID/"]
 }

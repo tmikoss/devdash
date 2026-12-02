@@ -5,6 +5,8 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 DATA="$DIR/data"
 CONFIG="$DIR/projects.json"
 TIMEOUT_SECONDS="${DEVDASH_TIMEOUT_SECONDS:-30}"
+CATALOG_MAX_AGE_SECONDS="${DEVDASH_CATALOG_MAX_AGE_SECONDS:-86400}"
+CATALOG_LIMIT="${DEVDASH_CATALOG_LIMIT:-1000}"
 # The Sentry CLI caches GET responses, which would replay old error counts.
 export SENTRY_NO_CACHE=1
 export SENTRY_CLI_NO_TELEMETRY=1
@@ -111,9 +113,27 @@ fetch_sentry_project() {
   with_timeout sentry api "projects/$1/$2/"
 }
 
+fetch_catalog_github() {
+  with_timeout gh api 'user/repos?per_page=100&affiliation=owner,organization_member' --paginate --slurp \
+    | jq '[.[][] | select(.archived | not) | .full_name] | sort'
+}
+
+fetch_catalog_sentry() {
+  local org orgs
+  orgs=$(with_timeout sentry org list --json --limit "$CATALOG_LIMIT" | jq -r '.[].slug')
+  for org in $orgs; do
+    with_timeout sentry project list "$org/" --json --limit "$CATALOG_LIMIT" \
+      | jq --arg org "$org" '[.data[] | "\($org)/\(.slug)"]'
+  done | jq -s 'add // [] | sort'
+}
+
+catalog_fresh() {
+  [ -f "$DATA/$1" ] && [ $(($(date +%s) - $(stat -f %m "$DATA/$1"))) -lt "$CATALOG_MAX_AGE_SECONDS" ]
+}
+
 sentry_projects() {
-  jq -r '.sentryOrg as $org | .projects[] | select((.sentry // []) | length > 0)
-    | [.name, (.sentryOrg // $org), (.sentry | join(" "))] | @tsv' "$CONFIG"
+  jq -r '.projects[] | select((.sentry // []) | length > 0)
+    | [.name, (.sentry[0] | split("/")[0]), (.sentry | map(split("/")[1]) | join(" "))] | @tsv' "$CONFIG"
 }
 
 for tool in gh jq sentry; do
@@ -139,3 +159,6 @@ while IFS=$'\t' read -r name org slug_words <&3; do
     fi
   done
 done 3< <(sentry_projects)
+
+catalog_fresh catalog-github.json || run_source catalog-github catalog-github.json fetch_catalog_github
+catalog_fresh catalog-sentry.json || run_source catalog-sentry catalog-sentry.json fetch_catalog_sentry

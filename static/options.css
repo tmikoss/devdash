@@ -1,0 +1,42 @@
+.settings { max-width: 760px; margin: 0 auto; padding: 40px 24px 80px; display: flex; flex-direction: column; gap: 16px; }
+h1 { margin: 0 0 8px; font-size: 22px; font-weight: 600; }
+h2 { margin: 16px 0 0; font-size: 12px; font-weight: 500; color: #62625C; }
+
+input, button { font: inherit; font-size: 14px; color: inherit; }
+input { box-sizing: border-box; border: 1px solid #D4D4CC; border-radius: 6px; padding: 6px 8px; background: #FFFFFF; }
+input:focus { outline: 2px solid #1D4ED8; outline-offset: -1px; border-color: transparent; }
+input.invalid { border-color: #B42318; }
+
+button { border: 0; border-radius: 6px; padding: 7px 14px; background: #1B3A80; color: #FFFFFF; font-weight: 500; cursor: pointer; }
+button.secondary { align-self: flex-start; background: #EEF2F9; color: #1B3A80; }
+button.link { padding: 2px 6px; background: none; color: #62625C; font-weight: 400; }
+button.link:hover { color: #B42318; }
+
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field-label { font-size: 12px; font-weight: 500; color: #62625C; }
+
+.projects { display: flex; flex-direction: column; gap: 8px; }
+.project {
+  display: grid; grid-template-columns: 20px 1fr; column-gap: 8px; row-gap: 8px;
+  border: 1px solid #ECECE6; border-radius: 10px; padding: 12px; background: #FFFFFF;
+}
+.project.dragging { opacity: 0.5; }
+.handle { grid-row: span 3; cursor: grab; color: #A8A8A0; user-select: none; text-align: center; line-height: 30px; }
+.project-head { display: flex; gap: 8px; align-items: center; }
+.project-head input { flex: 1; font-weight: 600; }
+
+.picker { display: grid; grid-template-columns: 56px 1fr; column-gap: 8px; align-items: center; }
+.picker-label { font-size: 12px; color: #62625C; }
+.picker-body { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.picker-body input { flex: 1; min-width: 220px; font-family: "IBM Plex Mono", monospace; font-size: 13px; }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 2px; padding: 2px 2px 2px 8px; border-radius: 999px;
+  background: #EEF2F9; font-family: "IBM Plex Mono", monospace; font-size: 13px;
+}
+.chip button { padding: 0 6px; background: none; color: #62625C; font-weight: 400; }
+.chip button:hover { color: #B42318; }
+
+.actions { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
+.message { font-size: 13px; color: #62625C; }
+.message.error { color: #B42318; }

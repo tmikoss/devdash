@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>devdash settings</title>
+<link rel="stylesheet" href="newtab.css">
+<link rel="stylesheet" href="options.css">
+</head>
+<body>
+<main class="settings">
+  <h1>devdash settings</h1>
+
+  <label class="field">
+    <span class="field-label">Review query</span>
+    <input id="review-query" autocomplete="off" placeholder="Empty: open pull requests that request your review">
+  </label>
+
+  <h2>Projects</h2>
+  <div id="projects" class="projects"></div>
+  <button id="add-project" type="button" class="secondary">Add project</button>
+
+  <div class="actions">
+    <button id="save" type="button">Save</button>
+    <span id="message" class="message"></span>
+  </div>
+</main>
+
+<datalist id="github-repos"></datalist>
+<datalist id="sentry-projects"></datalist>
+<script type="module" src="options.js"></script>
+</body>
+</html>

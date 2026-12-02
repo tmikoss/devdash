@@ -14,6 +14,8 @@ mkdirSync(data, { recursive: true });
 copyFileSync(new URL("config.json", fixtures), join(target, "projects.json"));
 copyFileSync(new URL("review.json", fixtures), join(data, "review.json"));
 copyFileSync(new URL("github.json", fixtures), join(data, "github.json"));
+copyFileSync(new URL("catalog-github.json", fixtures), join(data, "catalog-github.json"));
+copyFileSync(new URL("catalog-sentry.json", fixtures), join(data, "catalog-sentry.json"));
 
 const sentry = designSentry(now);
 const meta: MetaRaw = {

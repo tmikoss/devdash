@@ -1,16 +1,15 @@
 {
-  "sentryOrg": "acme",
   "projects": [
-    { "name": "billing-api", "repos": ["acme/billing-api"], "sentry": ["billing-api"] },
-    { "name": "marketing-site", "repos": ["acme/marketing-site"], "sentry": ["marketing-site"] },
-    { "name": "meter-readings", "repos": ["acme/meter-readings"], "sentry": ["meter-readings"] },
+    { "name": "billing-api", "repos": ["acme/billing-api"], "sentry": ["acme/billing-api"] },
+    { "name": "marketing-site", "repos": ["acme/marketing-site"], "sentry": ["acme/marketing-site"] },
+    { "name": "meter-readings", "repos": ["acme/meter-readings"], "sentry": ["acme/meter-readings"] },
     {
       "name": "client-portal",
       "repos": ["acme/client-portal-web", "acme/client-portal-api"],
-      "sentry": ["client-portal-web", "client-portal-api"]
+      "sentry": ["acme/client-portal-web", "acme/client-portal-api"]
     },
-    { "name": "mobile-backend", "repos": ["acme/mobile-backend"], "sentry": ["mobile-backend"], "sentryOrg": "acme-eu" },
-    { "name": "ops-scripts", "repos": ["acme/ops-scripts"], "sentry": ["ops-scripts"] },
+    { "name": "mobile-backend", "repos": ["acme/mobile-backend"], "sentry": ["acme-eu/mobile-backend"] },
+    { "name": "ops-scripts", "repos": ["acme/ops-scripts"], "sentry": ["acme/ops-scripts"] },
     { "name": "docs-site", "repos": ["acme/docs-site"] }
   ]
 }

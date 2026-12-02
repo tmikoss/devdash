@@ -1,5 +1,4 @@
 export interface Config {
-  sentryOrg: string;
   review?: { query: string };
   projects: ProjectConfig[];
 }
@@ -8,7 +7,6 @@ export interface ProjectConfig {
   name: string;
   repos?: string[];
   sentry?: string[];
-  sentryOrg?: string;
 }
 
 export type ReviewRaw = { url: string }[];
@@ -98,7 +96,7 @@ export interface SentrySeries {
   hours: number[];
   tail: number[];
   spikeBuckets: number[];
-  today: number;
+  last24h: number;
 }
 
 export interface Sentry {

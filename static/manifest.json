@@ -6,7 +6,8 @@
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtkMvDxTKxJ8qJA8dvksDjnPMeLKcZRFghpgZXyxvXiNyNVRU+4EBhHUNe2gEpoTHb4Ql5Mpih54SG2rG0vVZRF7/Ft0VDqyib8k8Ed8sZMaaK/sTzGCUj/VcjN3ibcri/s1JmxPk90OafTdxD3Ei+WkpyOqhZ5Qv4SQJ9Ho+eW1/nK7RhgbYjkdcd7QWFKSQ/FNKnlTFYoqhyQXe2nLXxDcaiW2eik0wSRJFY5uuV67mDCutewwAQLLb6fzeWJVn6BLC2E6D8qla7gwv7PphS/zc5NjVbsuWBYSMF9BFFrVhnZIOviSy83sJrsdtR65G01WcfC/PRHSQa2e++pZyJQIDAQAB",
   "icons": { "128": "icon.png" },
   "chrome_url_overrides": { "newtab": "newtab.html" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
   "background": { "service_worker": "background.js", "type": "module" },
   "action": { "default_title": "devdash", "default_icon": { "128": "icon.png" } },
-  "permissions": ["alarms", "storage", "contextMenus", "nativeMessaging", "notifications"]
+  "permissions": ["alarms", "storage", "nativeMessaging"]
 }

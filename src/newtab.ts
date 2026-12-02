@@ -167,7 +167,7 @@ function renderSentry(sentry: DashSentry | undefined): HTMLElement {
   hours.append(...series.hours.map((count) => bar(count, false)));
   const tail = element("span", "tail");
   tail.append(...series.tail.map((count, index) => bar(count * 6, series.spikeBuckets.includes(index))));
-  const total = element("span", sentry.stale ? "total stale" : "total", series.today > 0 ? String(series.today) : "");
+  const total = element("span", sentry.stale ? "total stale" : "total", series.last24h > 0 ? String(series.last24h) : "");
   area.append(hours, tail, total);
   return area;
 }

@@ -5,8 +5,6 @@ import { buildStatus } from "../src/status.ts";
 import type { Config, GithubRaw, MetaRaw, Project, RawFiles, ReviewRaw, Status } from "../src/types.ts";
 import { designHours, designSentry, designSentryProjects, timeseries, zeros } from "./fixtures/timeseries.ts";
 
-process.env.TZ = "Europe/Riga";
-
 const fixture = <T>(name: string): T =>
   JSON.parse(readFileSync(new URL(`fixtures/${name}`, import.meta.url), "utf8"));
 
@@ -32,7 +30,7 @@ function project(status: Status, name: string): Project {
 
 function singleProject(hours: number[], tail: number[]): Project {
   const status = buildStatus(
-    { sentryOrg: "acme", projects: [{ name: "solo", sentry: ["solo"] }] },
+    { projects: [{ name: "solo", sentry: ["acme/solo"] }] },
     { sentry: { solo: timeseries(NOW, hours, tail) }, sentryProjects: {} },
     NOW,
   );
@@ -68,9 +66,9 @@ describe("buildStatus on the fixture files", () => {
     assert.deepEqual(sentry?.series?.hours, designHours.clientPortal);
   });
 
-  it("counts today from Riga midnight, including the current partial bucket", () => {
-    assert.equal(project(status, "client-portal").sentry?.series?.today, 1 + 19 + 2);
-    assert.equal(project(status, "billing-api").sentry?.series?.today, 19 + 1);
+  it("counts the last 24 hours, including the current partial bucket", () => {
+    assert.equal(project(status, "client-portal").sentry?.series?.last24h, 1 + 1 + 19 + 2);
+    assert.equal(project(status, "billing-api").sentry?.series?.last24h, 34 - 2 + 1);
   });
 
   it("sums PRs and alerts across repos and links them", () => {
@@ -96,10 +94,7 @@ describe("buildStatus on the fixture files", () => {
     assert.ok(github.data?.r4);
     github.data.r4.nameWithOwner = "other/client-portal-api";
     const mixed = buildStatus(
-      {
-        sentryOrg: "acme",
-        projects: [{ name: "mixed", repos: ["acme/client-portal-web", "other/client-portal-api"] }],
-      },
+      { projects: [{ name: "mixed", repos: ["acme/client-portal-web", "other/client-portal-api"] }] },
       { github, sentry: {}, sentryProjects: {} },
       NOW,
     );
@@ -113,7 +108,7 @@ describe("buildStatus on the fixture files", () => {
     );
   });
 
-  it("uses the per-project Sentry org", () => {
+  it("links to the Sentry org of the project entries", () => {
     assert.equal(
       project(status, "mobile-backend").sentry?.link,
       "https://acme-eu.sentry.io/issues/?project=201&statsPeriod=24h",
@@ -282,28 +277,11 @@ describe("spike rules", () => {
   });
 });
 
-describe("today in the local time zone (Europe/Riga in tests)", () => {
-  const todayAt = (now: Date, midnightHour: number): number | undefined => {
+describe("24-hour count", () => {
+  it("skips buckets that start more than 24 hours before now", () => {
     const hours = zeros(23);
-    hours[midnightHour - 1] = 1;
-    hours[midnightHour] = 100;
-    const status = buildStatus(
-      { sentryOrg: "acme", projects: [{ name: "solo", sentry: ["solo"] }] },
-      { sentry: { solo: timeseries(now, hours, zeros(6)) }, sentryProjects: {} },
-      now,
-    );
-    return status.projects[0]?.sentry?.series?.today;
-  };
-
-  it("starts at 22:00 UTC in winter", () => {
-    assert.equal(todayAt(new Date("2026-12-02T13:02:00Z"), 9), 100);
-  });
-
-  it("starts at 21:00 UTC in summer", () => {
-    assert.equal(todayAt(new Date("2026-07-01T10:02:00Z"), 11), 100);
-  });
-
-  it("uses the winter offset for midnight on the day clocks go forward", () => {
-    assert.equal(todayAt(new Date("2026-03-29T12:02:00Z"), 10), 100);
+    hours[0] = 100;
+    hours[1] = 1;
+    assert.equal(singleProject(hours, zeros(6)).sentry?.series?.last24h, 1);
   });
 });

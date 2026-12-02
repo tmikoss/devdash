@@ -12,32 +12,11 @@ import type {
 const ALARM = "refresh";
 const SPIKE_BADGE_COLOR = "#D92D20";
 const REVIEW_BADGE_COLOR = "#1B3A80";
-const OPEN_CONFIG_MENU = "open-config";
-const NATIVE_HOST = "dev.devdash.open_config";
-const CONFIG_PATH = "~/devdash/projects.json";
 
 chrome.runtime.onInstalled.addListener(() => {
   void chrome.alarms.create(ALARM, { periodInMinutes: 1 });
-  chrome.contextMenus.create({ id: OPEN_CONFIG_MENU, title: "Open config", contexts: ["action"] });
   void refresh();
 });
-
-chrome.contextMenus.onClicked.addListener((info) => {
-  if (info.menuItemId === OPEN_CONFIG_MENU) void openConfig();
-});
-
-async function openConfig(): Promise<void> {
-  try {
-    const reply = await chrome.runtime.sendNativeMessage(NATIVE_HOST, {});
-    if (reply?.ok) return;
-  } catch {}
-  chrome.notifications.create({
-    type: "basic",
-    iconUrl: "icon.png",
-    title: "Cannot open the devdash config",
-    message: `Open ${CONFIG_PATH} in your editor. Run npm run setup to enable this menu item.`,
-  });
-}
 
 chrome.runtime.onStartup.addListener(() => {
   void chrome.alarms.create(ALARM, { periodInMinutes: 1 });
@@ -67,9 +46,7 @@ async function refresh(): Promise<void> {
   if (!config) return;
 
   const sentryProjects = config.projects.filter((project) => project.sentry?.length);
-  const idPaths = sentryProjects.flatMap((project) =>
-    (project.sentry ?? []).map((slug) => `${project.sentryOrg ?? config.sentryOrg}/${slug}`),
-  );
+  const idPaths = sentryProjects.flatMap((project) => project.sentry ?? []);
 
   const [meta, review, github, sentry, ids, stored] = await Promise.all([
     readJson<MetaRaw>("data/meta.json"),

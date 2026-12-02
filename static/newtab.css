@@ -46,7 +46,7 @@ a.hit:hover { background: #E1E8F5; }
 .head-num { text-align: right; }
 .sentry-head { display: flex; gap: 8px; padding-left: 6px; }
 .sentry-title { flex: 1; }
-.today-head { width: 72px; text-align: right; }
+.last24h-head { width: 72px; text-align: right; }
 
 .hot { background: #EEF2F9; border: 1px solid #EEF2F9; border-radius: 10px; padding: 14px 12px; margin-bottom: 8px; }
 .quiet-label { padding: 22px 12px 8px; font-size: 12px; font-weight: 500; color: #62625C; }
