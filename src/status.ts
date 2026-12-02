@@ -159,6 +159,12 @@ function projectAlerts(repos: string[], blocks: Map<string, RepoBlock>): Alerts 
     }
     if (link === null && alerts.totalCount > 0) link = `https://github.com/${repo}/security/dependabot`;
   }
+  const owners = new Set(repos.map((repo) => repo.split("/")[0]));
+  const [owner] = owners;
+  if (link !== null && repos.length > 1 && owners.size === 1 && owner) {
+    const names = repos.map((repo) => repo.split("/")[1]).join(",");
+    link = `https://github.com/orgs/${owner}/security/alerts/dependabot?q=${encodeURIComponent(`is:open repo:${names}`)}`;
+  }
   return { open, high, critical, link };
 }
 

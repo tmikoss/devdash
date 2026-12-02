@@ -83,11 +83,33 @@ describe("buildStatus on the fixture files", () => {
       open: 2,
       high: 1,
       critical: 0,
-      link: "https://github.com/acme/client-portal-api/security/dependabot",
+      link: "https://github.com/orgs/acme/security/alerts/dependabot?q=is%3Aopen%20repo%3Aclient-portal-web%2Cclient-portal-api",
     });
     assert.equal(
       portal.sentry?.link,
       "https://acme.sentry.io/issues/?project=104&project=105&statsPeriod=24h",
+    );
+  });
+
+  it("links Dependabot to the first repo with alerts when the repos have different owners", () => {
+    const github = fixture<GithubRaw>("github.json");
+    assert.ok(github.data?.r4);
+    github.data.r4.nameWithOwner = "other/client-portal-api";
+    const mixed = buildStatus(
+      {
+        sentryOrg: "acme",
+        projects: [{ name: "mixed", repos: ["acme/client-portal-web", "other/client-portal-api"] }],
+      },
+      { github, sentry: {}, sentryProjects: {} },
+      NOW,
+    );
+    assert.equal(mixed.projects[0]?.dependabot?.link, "https://github.com/other/client-portal-api/security/dependabot");
+  });
+
+  it("links a single repo to its own Dependabot page", () => {
+    assert.equal(
+      project(status, "marketing-site").dependabot?.link,
+      "https://github.com/acme/marketing-site/security/dependabot",
     );
   });
 
