@@ -34,14 +34,28 @@ a.hit:hover { background: #E1E8F5; }
 .card-label { font-size: 15px; font-weight: 500; }
 
 .scroll { overflow-x: auto; }
-.table { min-width: 932px; display: flex; flex-direction: column; }
+.table {
+  min-width: 1044px; display: flex; flex-direction: column;
+  --prs: 96px; --dependabot: 150px; --builds: 96px; --jira: 96px; --sentry: minmax(360px, 2.6fr);
+}
 
 .row {
   display: grid;
-  grid-template-columns: minmax(200px, 1.5fr) 96px 150px 96px minmax(360px, 2.6fr);
+  grid-template-columns: minmax(200px, 1.5fr) var(--prs) var(--dependabot) var(--builds) var(--jira) var(--sentry);
   column-gap: 16px;
   align-items: center;
 }
+/* An empty custom property substitutes to nothing, so the grid loses the track and its gap. */
+.table.no-prs { --prs: ; }
+.table.no-dependabot { --dependabot: ; }
+.table.no-builds { --builds: ; }
+.table.no-jira { --jira: ; }
+.table.no-sentry { --sentry: ; }
+.no-prs .row > :nth-child(2),
+.no-dependabot .row > :nth-child(3),
+.no-builds .row > :nth-child(4),
+.no-jira .row > :nth-child(5),
+.no-sentry .row > :nth-child(6) { display: none; }
 .header { align-items: end; padding: 0 12px 10px; font-size: 12px; font-weight: 500; color: #62625C; }
 .head-num { text-align: right; }
 .sentry-head { display: flex; gap: 8px; padding-left: 6px; }

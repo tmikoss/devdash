@@ -5,6 +5,7 @@ type DashSentry = import("./types.ts").Sentry;
 const CACHE_KEY = "devdash.status";
 const MINUTE_MS = 60 * 1000;
 const MIN_BAR_SCALE = 6;
+const COLUMNS = ["prs", "dependabot", "builds", "jira", "sentry"];
 
 let shown: DashStatus | null = loadCached();
 renderPage(shown);
@@ -80,10 +81,30 @@ function renderPage(status: DashStatus | null): void {
   const projects = status?.projects ?? [];
   const hot = projects.filter((project) => project.attention);
   byId("first-label").textContent = hot.length ? "Needs attention" : "Projects";
-  byId("quiet-label").hidden = hot.length === 0;
-  byId("hot").replaceChildren(...hot.map((project) => renderRow(status, project, "hot", now)));
-  byId("quiet").replaceChildren(
-    ...projects.filter((project) => !project.attention).map((project) => renderRow(status, project, "quiet", now)),
+  const quiet = projects.filter((project) => !project.attention && !isEmpty(project));
+  byId("quiet-label").hidden = hot.length === 0 || quiet.length === 0;
+  const hotRows = hot.map((project) => renderRow(status, project, "hot", now));
+  const quietRows = quiet.map((project) => renderRow(status, project, "quiet", now));
+  byId("hot").replaceChildren(...hotRows);
+  byId("quiet").replaceChildren(...quietRows);
+
+  const rows = [...hotRows, ...quietRows];
+  const table = byId("table");
+  COLUMNS.forEach((column, index) => {
+    const empty = rows.length > 0 && rows.every((row) => !row.children[index + 1]?.hasChildNodes());
+    table.classList.toggle(`no-${column}`, empty);
+  });
+}
+
+function isEmpty(project: DashProject): boolean {
+  const series = project.sentry?.series;
+  return (
+    project.prs?.open === 0 &&
+    project.dependabot?.open === 0 &&
+    project.builds?.failed === 0 &&
+    project.jira?.open === 0 &&
+    !project.jira.more &&
+    (!project.sentry || (series != null && series.last24h === 0 && ![...series.hours, ...series.tail].some(Boolean)))
   );
 }
 
@@ -92,7 +113,7 @@ function renderRow(status: DashStatus | null, project: DashProject, kind: "hot" 
 
   const name = element("div", "name");
   const line = element("div", "name-line");
-  line.append(element("span", "project-name", project.name));
+  line.append(element("span", "project-name", project.displayName));
   if (project.sentry?.stale) line.append(element("span", "stale-tag", staleText(project.sentry, now)));
   name.append(line);
   if (kind === "hot" && project.reason) name.append(element("span", "reason", project.reason));
@@ -124,7 +145,15 @@ function renderRow(status: DashStatus | null, project: DashProject, kind: "hot" 
     const failed = project.builds.failed;
     row.append(numberCell(failed > 0 ? String(failed) : "", project.builds.link, failed > 0 ? "alert" : ""));
   } else {
-    row.append(unknownCell(status?.health.builds.lastError ?? "No build data yet"));
+    // A cached status from an older build has no health.builds. A throw here stops the script before it loads new data.
+    row.append(unknownCell(status?.health.builds?.lastError ?? "No build data yet"));
+  }
+
+  if (project.jira) {
+    const { open, more, link } = project.jira;
+    row.append(numberCell(more ? `>${open}` : open > 0 ? String(open) : "", link, ""));
+  } else {
+    row.append(unknownCell(status?.health.jira?.lastError ?? "No Jira data yet"));
   }
 
   row.append(renderSentry(project.sentry));

@@ -13,7 +13,8 @@ message=$(head -c "$length")
 reply='{"ok":false}'
 case "$(jq -r '.action' <<< "$message")" in
   save)
-    jq '.payload' <<< "$message" > "$DIR/.projects.json.tmp" && mv "$DIR/.projects.json.tmp" "$CONFIG" && reply='{"ok":true}'
+    jq '.payload' <<< "$message" > "$DIR/.projects.json.tmp" && mv "$DIR/.projects.json.tmp" "$CONFIG" && reply='{"ok":true}' \
+      && launchctl kickstart "gui/$(id -u)/dev.devdash.fetch"
     ;;
 esac
 

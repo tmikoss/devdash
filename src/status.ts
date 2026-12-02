@@ -7,6 +7,8 @@ import type {
   Config,
   Count,
   GithubRaw,
+  Jira,
+  JiraRaw,
   Project,
   ProjectConfig,
   RawFiles,
@@ -64,6 +66,7 @@ export function buildStatus(config: Config, files: RawFiles, now: Date, previous
 
   const sentryHealths: SourceHealth[] = [];
   const buildHealths: SourceHealth[] = [];
+  const jiraHealths: SourceHealth[] = [];
 
   const projects = config.projects.map((projectConfig): Project => {
     const before = previous?.projects.find((project) => project.name === projectConfig.name);
@@ -79,6 +82,13 @@ export function buildStatus(config: Config, files: RawFiles, now: Date, previous
         raw && github
           ? projectBuilds(repos, projectConfig.builds ?? DEFAULT_BUILD_REFS, raw, blocks)
           : (before?.builds ?? null);
+    }
+
+    let jira: Jira | null = { open: 0, more: false, link: null };
+    if (projectConfig.jira) {
+      const raw = files.jira[projectConfig.name];
+      jiraHealths.push(health(`jira-${projectConfig.name}`, raw === undefined));
+      jira = raw ? projectJira(raw) : (before?.jira ?? null);
     }
 
     let sentry: Sentry | undefined;
@@ -108,11 +118,13 @@ export function buildStatus(config: Config, files: RawFiles, now: Date, previous
 
     return {
       name: projectConfig.name,
+      displayName: projectConfig.displayName ?? projectConfig.name,
       attention: reason !== null,
       reason,
       prs,
       dependabot,
       builds,
+      jira,
       ...(sentry ? { sentry } : {}),
     };
   });
@@ -128,7 +140,7 @@ export function buildStatus(config: Config, files: RawFiles, now: Date, previous
     .map(({ project }) => project);
 
   const updated = Math.max(
-    ...[reviewHealth, githubHealth, ...buildHealths, ...sentryHealths].map((source) =>
+    ...[reviewHealth, githubHealth, ...buildHealths, ...jiraHealths, ...sentryHealths].map((source) =>
       source.lastSuccess === null ? 0 : Date.parse(source.lastSuccess),
     ),
   );
@@ -143,6 +155,7 @@ export function buildStatus(config: Config, files: RawFiles, now: Date, previous
       github: { ...githubHealth, lastError: githubHealth.lastError ?? repoError?.message ?? null },
       dependabot: { ...githubHealth, lastError: alertError?.message ?? githubHealth.lastError },
       builds: combineHealth(buildHealths),
+      jira: combineHealth(jiraHealths),
       sentry: combineHealth(sentryHealths),
     },
   };
@@ -163,8 +176,11 @@ function projectPrs(repos: string[], blocks: Map<string, RepoBlock>): Count | nu
     if (!block) return null;
     open += block.pullRequests.totalCount;
   }
+  if (open === 0) return { open, link: null };
+  const [only] = repos;
+  if (repos.length === 1 && only) return { open, link: `https://github.com/${only}/pulls` };
   const query = `is:pr is:open (${repos.map((repo) => `repo:${repo}`).join(" OR ")})`;
-  return { open, link: open > 0 ? `https://github.com/pulls?q=${encodeURIComponent(query)}` : null };
+  return { open, link: `https://github.com/pulls?q=${encodeURIComponent(query)}` };
 }
 
 function projectAlerts(repos: string[], blocks: Map<string, RepoBlock>): Alerts | null {
@@ -224,6 +240,15 @@ function projectBuilds(
     failed: failed.length,
     label: failed.length === 1 ? `${newest.name} failed on ${newest.head_branch}` : `${failed.length} failed builds`,
     link: newest.html_url,
+  };
+}
+
+function projectJira(raw: JiraRaw): Jira {
+  const open = raw.keys.length;
+  return {
+    open,
+    more: raw.hasNextPage,
+    link: open > 0 ? `https://${raw.site}/issues/?jql=${encodeURIComponent(raw.jql)}` : null,
   };
 }
 

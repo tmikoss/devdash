@@ -12,6 +12,13 @@
       "lastError": { "at": "2026-12-02T13:00:35Z", "message": "gh: Not Found (HTTP 404)" }
     },
     "builds-docs-site": { "lastSuccess": "2026-12-02T13:00:36Z", "lastError": null },
+    "jira-billing-api": { "lastSuccess": "2026-12-02T13:00:37Z", "lastError": null },
+    "jira-meter-readings": { "lastSuccess": "2026-12-02T13:00:37Z", "lastError": null },
+    "jira-client-portal": { "lastSuccess": "2026-12-02T13:00:38Z", "lastError": null },
+    "jira-ops-scripts": {
+      "lastSuccess": null,
+      "lastError": { "at": "2026-12-02T13:00:38Z", "message": "twg: project OPS not found" }
+    },
     "sentry-billing-api": { "lastSuccess": "2026-12-02T13:00:40Z", "lastError": null },
     "sentry-marketing-site": { "lastSuccess": "2026-12-02T13:00:40Z", "lastError": null },
     "sentry-meter-readings": { "lastSuccess": "2026-12-02T13:00:40Z", "lastError": null },

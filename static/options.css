@@ -21,7 +21,7 @@ button.link:hover { color: #B42318; }
   border: 1px solid #ECECE6; border-radius: 10px; padding: 12px; background: #FFFFFF;
 }
 .project.dragging { opacity: 0.5; }
-.handle { grid-row: span 4; cursor: grab; color: #A8A8A0; user-select: none; text-align: center; line-height: 30px; }
+.handle { grid-row: span 5; cursor: grab; color: #A8A8A0; user-select: none; text-align: center; line-height: 30px; }
 .project-head { display: flex; gap: 8px; align-items: center; }
 .project-head input { flex: 1; font-weight: 600; }
 

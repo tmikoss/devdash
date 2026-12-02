@@ -1,0 +1,20 @@
+{
+  "billing-api": {
+    "site": "acme.atlassian.net",
+    "jql": "project in (BILL) AND assignee = currentUser() AND statusCategory != Done",
+    "keys": ["BILL-12", "BILL-9", "BILL-4"],
+    "hasNextPage": false
+  },
+  "meter-readings": {
+    "site": "acme.atlassian.net",
+    "jql": "project in (MR, MRX) AND assignee = currentUser() AND statusCategory != Done",
+    "keys": [],
+    "hasNextPage": false
+  },
+  "client-portal": {
+    "site": "acme.atlassian.net",
+    "jql": "project = CP AND statusCategory != Done",
+    "keys": ["CP-140", "CP-139", "CP-131"],
+    "hasNextPage": true
+  }
+}

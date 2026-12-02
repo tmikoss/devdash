@@ -1,6 +1,6 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { BuildsRaw, MetaRaw } from "../src/types.ts";
+import type { BuildsRaw, JiraRaw, MetaRaw } from "../src/types.ts";
 import { designSentry, designSentryProjects } from "../test/fixtures/timeseries.ts";
 
 const target = process.argv[2] ?? "dist";
@@ -35,6 +35,11 @@ const builds: Record<string, BuildsRaw> = JSON.parse(readFileSync(new URL("build
 for (const [name, body] of Object.entries(builds)) {
   write(`builds-${name}.json`, body);
   meta.sources[`builds-${name}`] = { lastSuccess: minutesAgo(0), lastError: null };
+}
+const jira: Record<string, JiraRaw> = JSON.parse(readFileSync(new URL("jira.json", fixtures), "utf8"));
+for (const [name, body] of Object.entries(jira)) {
+  write(`jira-${name}.json`, body);
+  meta.sources[`jira-${name}`] = { lastSuccess: minutesAgo(0), lastError: null };
 }
 for (const [key, body] of Object.entries(designSentryProjects)) {
   write(`sentry-project-${key.replace("/", "-")}.json`, body);

@@ -3,6 +3,7 @@ import type {
   BuildsRaw,
   Config,
   GithubRaw,
+  JiraRaw,
   MetaRaw,
   ReviewRaw,
   SentryProjectRaw,
@@ -47,16 +48,22 @@ async function refresh(): Promise<void> {
   if (!config) return;
 
   const repoProjects = config.projects.filter((project) => project.repos?.length);
+  const jiraProjects = config.projects.filter((project) => project.jira);
   const sentryProjects = config.projects.filter((project) => project.sentry?.length);
   const idPaths = sentryProjects.flatMap((project) => project.sentry ?? []);
 
-  const [meta, review, github, builds, sentry, ids, stored] = await Promise.all([
+  const [meta, review, github, builds, jira, sentry, ids, stored] = await Promise.all([
     readJson<MetaRaw>("data/meta.json"),
     readJson<ReviewRaw>("data/review.json"),
     readJson<GithubRaw>("data/github.json"),
     Promise.all(
       repoProjects.map(async (project) =>
         [project.name, await readJson<BuildsRaw>(`data/builds-${project.name}.json`)] as const,
+      ),
+    ),
+    Promise.all(
+      jiraProjects.map(async (project) =>
+        [project.name, await readJson<JiraRaw>(`data/jira-${project.name}.json`)] as const,
       ),
     ),
     Promise.all(
@@ -79,6 +86,7 @@ async function refresh(): Promise<void> {
       review,
       github,
       builds: Object.fromEntries(builds),
+      jira: Object.fromEntries(jira),
       sentry: Object.fromEntries(sentry),
       sentryProjects: Object.fromEntries(ids),
     },

@@ -5,9 +5,11 @@ export interface Config {
 
 export interface ProjectConfig {
   name: string;
+  displayName?: string;
   repos?: string[];
   sentry?: string[];
   builds?: BuildRefs;
+  jira?: string;
 }
 
 export interface BuildRefs {
@@ -55,6 +57,13 @@ export interface WorkflowRunRaw {
 
 export type BuildsRaw = Record<string, WorkflowRunRaw[]>;
 
+export interface JiraRaw {
+  site: string;
+  jql: string;
+  keys: string[];
+  hasNextPage: boolean;
+}
+
 export interface SentryBucket {
   timestamp: number;
   value: number;
@@ -84,6 +93,7 @@ export interface RawFiles {
   review?: ReviewRaw;
   github?: GithubRaw;
   builds: Record<string, BuildsRaw | undefined>;
+  jira: Record<string, JiraRaw | undefined>;
   sentry: Record<string, SentryTimeseriesRaw | undefined>;
   sentryProjects: Record<string, SentryProjectRaw | undefined>;
 }
@@ -120,6 +130,12 @@ export interface Builds {
   link: string | null;
 }
 
+export interface Jira {
+  open: number;
+  more: boolean;
+  link: string | null;
+}
+
 export interface SentrySeries {
   spike: boolean;
   hours: number[];
@@ -137,11 +153,13 @@ export interface Sentry {
 
 export interface Project {
   name: string;
+  displayName: string;
   attention: boolean;
   reason: string | null;
   prs: Count | null;
   dependabot: Alerts | null;
   builds: Builds | null;
+  jira: Jira | null;
   sentry?: Sentry;
 }
 
@@ -155,6 +173,7 @@ export interface Status {
     github: SourceHealth;
     dependabot: SourceHealth;
     builds: SourceHealth;
+    jira: SourceHealth;
     sentry: SourceHealth;
   };
 }

@@ -2,7 +2,6 @@ import { DEFAULT_BUILD_REFS } from "./status.ts";
 import type { BuildRefs, Config, ProjectConfig } from "./types.ts";
 
 const NATIVE_HOST = "dev.devdash.config";
-const NAME_PATTERN = /^[A-Za-z0-9-]+$/;
 const PATH_PATTERN = /^[\w.-]+\/[\w.-]+$/;
 
 interface Draft {
@@ -10,6 +9,7 @@ interface Draft {
   repos: string[];
   sentry: string[];
   builds: BuildRefs;
+  jira: HTMLInputElement;
 }
 
 const drafts = new Map<Element, Draft>();
@@ -68,8 +68,8 @@ function addProject(project: ProjectConfig): HTMLInputElement {
   });
 
   const name = document.createElement("input");
-  name.value = project.name;
-  name.placeholder = "project-name";
+  name.value = project.displayName ?? project.name;
+  name.placeholder = "Project name";
   name.autocomplete = "off";
   const remove = element("button", "link", "Remove");
   remove.addEventListener("click", () => {
@@ -79,11 +79,21 @@ function addProject(project: ProjectConfig): HTMLInputElement {
   const head = element("div", "project-head");
   head.append(name, remove);
 
+  const jira = document.createElement("input");
+  jira.value = project.jira ?? "";
+  jira.placeholder = "Project keys, such as ABC, XYZ, or a JQL query";
+  jira.autocomplete = "off";
+  const jiraBody = element("div", "picker-body");
+  jiraBody.append(jira);
+  const jiraRow = element("div", "picker");
+  jiraRow.append(element("span", "picker-label", "Jira"), jiraBody);
+
   const draft: Draft = {
     name,
     repos: [...(project.repos ?? [])],
     sentry: [...(project.sentry ?? [])],
     builds: { ...(project.builds ?? DEFAULT_BUILD_REFS) },
+    jira,
   };
   row.append(
     handle,
@@ -91,6 +101,7 @@ function addProject(project: ProjectConfig): HTMLInputElement {
     picker("GitHub", draft.repos, "github-repos", "owner/repo"),
     picker("Sentry", draft.sentry, "sentry-projects", "org/project"),
     buildToggles(draft.builds),
+    jiraRow,
   );
   drafts.set(row, draft);
   list.append(row);
@@ -170,9 +181,10 @@ function buildConfig(): Config | string {
   for (const row of list.children) {
     const draft = drafts.get(row);
     if (!draft) continue;
-    const name = draft.name.value.trim();
-    if (!NAME_PATTERN.test(name)) return `Use only letters, digits, and dashes in the project name "${name}".`;
-    if (names.has(name)) return `Two projects have the name "${name}".`;
+    const displayName = draft.name.value.trim();
+    const name = fileName(displayName);
+    if (!name) return `The project name "${displayName}" needs at least one letter or digit.`;
+    if (names.has(name)) return `Two projects have names that give the same file name "${name}".`;
     names.add(name);
 
     if (new Set(draft.sentry.map((entry) => entry.split("/")[0])).size > 1) {
@@ -182,16 +194,28 @@ function buildConfig(): Config | string {
       draft.builds.main === DEFAULT_BUILD_REFS.main &&
       draft.builds.tags === DEFAULT_BUILD_REFS.tags &&
       draft.builds.branches === DEFAULT_BUILD_REFS.branches;
+    const jira = draft.jira.value.trim();
     projects.push({
       name,
+      ...(displayName === name ? {} : { displayName }),
       ...(draft.repos.length ? { repos: draft.repos } : {}),
       ...(draft.sentry.length ? { sentry: draft.sentry } : {}),
       ...(defaultBuilds ? {} : { builds: draft.builds }),
+      ...(jira ? { jira } : {}),
     });
   }
 
   const query = reviewInput.value.trim();
   return { ...(query ? { review: { query } } : {}), projects };
+}
+
+function fileName(displayName: string): string {
+  return displayName
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 }
 
 async function save(): Promise<void> {
@@ -203,7 +227,7 @@ async function save(): Promise<void> {
   try {
     const reply = await chrome.runtime.sendNativeMessage(NATIVE_HOST, { action: "save", payload: config });
     if (reply?.ok) {
-      show("Saved. New data arrives with the next fetch, in 2 minutes or less.");
+      show("Saved. A new fetch starts now.");
       void chrome.runtime.sendMessage("refresh");
       return;
     }

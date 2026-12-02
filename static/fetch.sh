@@ -10,6 +10,9 @@ CATALOG_LIMIT="${DEVDASH_CATALOG_LIMIT:-1000}"
 # The Sentry CLI caches GET responses, which would replay old error counts.
 export SENTRY_NO_CACHE=1
 export SENTRY_CLI_NO_TELEMETRY=1
+export DO_NOT_TRACK=1
+# The twg installer puts twg in ~/.local/bin, which the PATH of the launchd agent does not include.
+export PATH="$PATH:$HOME/.local/bin"
 
 log() {
   echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) devdash: $*" >&2
@@ -108,6 +111,17 @@ fetch_builds() {
   done | jq -s 'add // {}'
 }
 
+fetch_jira() {
+  local body
+  # twg ends its stderr with a feedback hint, so the error message must come from the JSON on stdout.
+  body=$(with_timeout twg jira workitem query --jql "$1" --fields key --limit 100 --output json) || {
+    printf '%s' "$body" | jq -r '.error.message // empty' >&2
+    return 1
+  }
+  printf '%s' "$body" \
+    | jq '{site: .request.site, jql: .request.jql, keys: [.data.issues[].key], hasNextPage: (.pageInfo.hasNextPage // false)}'
+}
+
 fetch_sentry() {
   local org=$1
   shift
@@ -146,12 +160,19 @@ repo_projects() {
   jq -r '.projects[] | select((.repos // []) | length > 0) | [.name, (.repos | join(" "))] | @tsv' "$CONFIG"
 }
 
+jira_projects() {
+  jq -r '.projects[] | select((.jira // "") != "")
+    | [.name, if (.jira | test("^[A-Z][A-Z0-9_]*([ ,]+[A-Z][A-Z0-9_]*)*$"))
+        then "project in (\([.jira | scan("[A-Z][A-Z0-9_]*")] | join(", "))) AND assignee = currentUser() AND statusCategory != Done"
+        else .jira end] | @tsv' "$CONFIG"
+}
+
 sentry_projects() {
   jq -r '.projects[] | select((.sentry // []) | length > 0)
     | [.name, (.sentry[0] | split("/")[0]), (.sentry | map(split("/")[1]) | join(" "))] | @tsv' "$CONFIG"
 }
 
-for tool in gh jq sentry; do
+for tool in gh jq sentry twg; do
   command -v "$tool" > /dev/null || log "$tool is not on PATH ($PATH)"
 done
 
@@ -168,6 +189,10 @@ while IFS=$'\t' read -r name repo_words <&3; do
   read -r -a repos <<< "$repo_words"
   run_source "builds-$name" "builds-$name.json" fetch_builds "${repos[@]}"
 done 3< <(repo_projects)
+
+while IFS=$'\t' read -r name jql <&3; do
+  run_source "jira-$name" "jira-$name.json" fetch_jira "$jql"
+done 3< <(jira_projects)
 
 while IFS=$'\t' read -r name org slug_words <&3; do
   read -r -a slugs <<< "$slug_words"

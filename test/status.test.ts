@@ -2,7 +2,18 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { buildStatus } from "../src/status.ts";
-import type { BuildRefs, BuildsRaw, Config, GithubRaw, MetaRaw, Project, RawFiles, ReviewRaw, Status } from "../src/types.ts";
+import type {
+  BuildRefs,
+  BuildsRaw,
+  Config,
+  GithubRaw,
+  JiraRaw,
+  MetaRaw,
+  Project,
+  RawFiles,
+  ReviewRaw,
+  Status,
+} from "../src/types.ts";
 import { designHours, designSentry, designSentryProjects, timeseries, zeros } from "./fixtures/timeseries.ts";
 
 const fixture = <T>(name: string): T =>
@@ -16,6 +27,7 @@ function files(): RawFiles {
     review: fixture<ReviewRaw>("review.json"),
     github: fixture<GithubRaw>("github.json"),
     builds: fixture<Record<string, BuildsRaw>>("builds.json"),
+    jira: fixture<Record<string, JiraRaw>>("jira.json"),
     sentry: designSentry(NOW),
     sentryProjects: { ...designSentryProjects },
   };
@@ -32,7 +44,7 @@ function project(status: Status, name: string): Project {
 function singleProject(hours: number[], tail: number[]): Project {
   const status = buildStatus(
     { projects: [{ name: "solo", sentry: ["acme/solo"] }] },
-    { builds: {}, sentry: { solo: timeseries(NOW, hours, tail) }, sentryProjects: {} },
+    { builds: {}, jira: {}, sentry: { solo: timeseries(NOW, hours, tail) }, sentryProjects: {} },
     NOW,
   );
   const [only] = status.projects;
@@ -98,10 +110,17 @@ describe("buildStatus on the fixture files", () => {
     github.data.r4.nameWithOwner = "other/client-portal-api";
     const mixed = buildStatus(
       { projects: [{ name: "mixed", repos: ["acme/client-portal-web", "other/client-portal-api"] }] },
-      { github, builds: {}, sentry: {}, sentryProjects: {} },
+      { github, builds: {}, jira: {}, sentry: {}, sentryProjects: {} },
       NOW,
     );
     assert.equal(mixed.projects[0]?.dependabot?.link, "https://github.com/other/client-portal-api/security/dependabot");
+  });
+
+  it("links the PRs of a single repo to the pull request page of the repo", () => {
+    assert.deepEqual(project(status, "marketing-site").prs, {
+      open: 2,
+      link: "https://github.com/acme/marketing-site/pulls",
+    });
   });
 
   it("links a single repo to its own Dependabot page", () => {
@@ -129,6 +148,18 @@ describe("buildStatus on the fixture files", () => {
     assert.equal(ops.dependabot, null);
     assert.deepEqual(ops.prs, { open: 0, link: null });
     assert.equal(status.health.dependabot.lastError, "Resource not accessible by integration");
+  });
+
+  it("shows the display name and falls back to the name", () => {
+    const named = buildStatus(
+      { projects: [{ name: "bao-sia", displayName: "BAO SIA Scoro–APUS" }, { name: "docs" }] },
+      { builds: {}, jira: {}, sentry: {}, sentryProjects: {} },
+      NOW,
+    );
+    assert.deepEqual(
+      named.projects.map((entry) => [entry.name, entry.displayName]),
+      [["bao-sia", "BAO SIA Scoro–APUS"], ["docs", "docs"]],
+    );
   });
 
   it("leaves Sentry out for a project without Sentry config", () => {
@@ -211,7 +242,7 @@ describe("buildStatus with failed sources", () => {
   });
 
   it("marks everything stale and unknown on the very first run with no files", () => {
-    const status = buildStatus(config, { builds: {}, sentry: {}, sentryProjects: {} }, NOW);
+    const status = buildStatus(config, { builds: {}, jira: {}, sentry: {}, sentryProjects: {} }, NOW);
     assert.equal(status.cards[0]?.value, null);
     assert.equal(status.updatedAt, null);
     assert.equal(status.staleAt, null);
@@ -357,6 +388,47 @@ describe("failed builds", () => {
   it("treats a missing builds file as unknown and reports its error", () => {
     assert.equal(project(status, "ops-scripts").builds, null);
     assert.equal(status.health.builds.lastError, "gh: Not Found (HTTP 404)");
+  });
+});
+
+describe("Jira", () => {
+  const status = buildStatus(config, files(), NOW);
+
+  it("counts the work items and links the JQL search", () => {
+    assert.deepEqual(project(status, "billing-api").jira, {
+      open: 3,
+      more: false,
+      link: "https://acme.atlassian.net/issues/?jql=project%20in%20(BILL)%20AND%20assignee%20%3D%20currentUser()%20AND%20statusCategory%20!%3D%20Done",
+    });
+  });
+
+  it("marks a count with a next page", () => {
+    assert.equal(project(status, "client-portal").jira?.more, true);
+    assert.equal(project(status, "client-portal").jira?.open, 3);
+  });
+
+  it("gives a zero count no link", () => {
+    assert.deepEqual(project(status, "meter-readings").jira, { open: 0, more: false, link: null });
+  });
+
+  it("gives a project without Jira config an empty count", () => {
+    assert.deepEqual(project(status, "docs-site").jira, { open: 0, more: false, link: null });
+  });
+
+  it("does not move a project up for Jira work items", () => {
+    assert.equal(project(status, "billing-api").attention, false);
+  });
+
+  it("treats a missing Jira file as unknown and reports its error", () => {
+    assert.equal(project(status, "ops-scripts").jira, null);
+    assert.equal(status.health.jira.lastError, "twg: project OPS not found");
+  });
+
+  it("keeps the previous Jira count when the file is missing", () => {
+    const later = new Date(NOW.getTime() + 2 * 60 * 1000);
+    const next = buildStatus(config, { ...files(), jira: { ...files().jira, "billing-api": undefined } }, later, status);
+    assert.deepEqual(project(next, "billing-api").jira, project(status, "billing-api").jira);
+    assert.equal(next.health.jira.stale, true);
   });
 });
 
