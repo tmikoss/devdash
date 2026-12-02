@@ -5,6 +5,9 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 DATA="$DIR/data"
 CONFIG="$DIR/projects.json"
 TIMEOUT_SECONDS="${DEVDASH_TIMEOUT_SECONDS:-30}"
+# The Sentry CLI caches GET responses, which would replay old error counts.
+export SENTRY_NO_CACHE=1
+export SENTRY_CLI_NO_TELEMETRY=1
 
 log() {
   echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) devdash: $*" >&2
@@ -43,16 +46,18 @@ meta_update() {
 
 run_source() {
   local name=$1 file=$2 fetch=$3
+  shift 3
   local tmp="$DATA/.$file.tmp"
   local err="$DATA/.$name.err"
   local status=0
-  (set -euo pipefail && "$fetch") > "$tmp" 2> "$err" || status=$?
+  (set -euo pipefail && "$fetch" "$@") > "$tmp" 2> "$err" || status=$?
   if [ "$status" -eq 0 ]; then
     mv "$tmp" "$DATA/$file"
     meta_update "$name"
   else
     local message
     message=$(tail -n 1 "$err")
+    [ -n "$message" ] || message=$(tr -s ' \n' ' ' < "$tmp" | cut -c 1-200)
     [ -n "$message" ] || message="failed with exit code $status"
     log "$name failed: $message"
     rm -f "$tmp"
@@ -90,7 +95,28 @@ fetch_github() {
   printf '%s\n' "$body"
 }
 
-for tool in gh jq; do
+fetch_sentry() {
+  local org=$1
+  shift
+  local slug
+  local slugs=()
+  for slug in "$@"; do
+    slugs+=(-f "projectSlug=$slug")
+  done
+  with_timeout sentry api "organizations/$org/events-timeseries/" \
+    -f dataset=errors -f 'yAxis=count()' -f statsPeriod=25h -f interval=10m "${slugs[@]}"
+}
+
+fetch_sentry_project() {
+  with_timeout sentry api "projects/$1/$2/"
+}
+
+sentry_projects() {
+  jq -r '.sentryOrg as $org | .projects[] | select((.sentry // []) | length > 0)
+    | [.name, (.sentryOrg // $org), (.sentry | join(" "))] | @tsv' "$CONFIG"
+}
+
+for tool in gh jq sentry; do
   command -v "$tool" > /dev/null || log "$tool is not on PATH ($PATH)"
 done
 
@@ -102,3 +128,14 @@ fi
 mkdir -p "$DATA"
 run_source review review.json fetch_review
 run_source github github.json fetch_github
+
+while IFS=$'\t' read -r name org slug_words <&3; do
+  read -r -a slugs <<< "$slug_words"
+  run_source "sentry-$name" "sentry-$name.json" fetch_sentry "$org" "${slugs[@]}"
+  for slug in "${slugs[@]}"; do
+    file="sentry-project-$org-$slug.json"
+    if [ ! -f "$DATA/$file" ]; then
+      run_source "sentry-project-$org-$slug" "$file" fetch_sentry_project "$org" "$slug"
+    fi
+  done
+done 3< <(sentry_projects)
