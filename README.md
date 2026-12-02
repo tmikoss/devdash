@@ -39,21 +39,26 @@ A shell script runs every 2 minutes from launchd. It gets raw data with the `gh`
    npm run setup
    ```
 
-   The agent runs `~/devdash/fetch.sh` every 120 seconds and at login. The script writes its log to `~/Library/Logs/devdash.log`.
+   The agent runs `~/devdash/fetch.sh` every 120 seconds and at login. The script writes its log to `~/Library/Logs/devdash.log`. The options page uses the native messaging host to save the configuration.
 
 ## Configuration
 
-Edit `~/devdash/projects.json`. To open it, right-click the devdash toolbar icon and select "Open config". The next script run uses the new values.
+To change the configuration, right-click the devdash toolbar icon and select "Options". The options page writes `~/devdash/projects.json`. The next script run uses the new values.
+
+- To change the order of the projects, drag a project by its handle. The order of the projects is the order of the quiet rows.
+- To add a GitHub repository or a Sentry project, type in its field and select a suggestion, or type the full value and press Enter.
+- The suggestions come from two lists that the script writes to `~/devdash/data/` one time per day. `catalog-github.json` holds the repositories of your user and of your organizations, without archived repositories. `catalog-sentry.json` holds the projects of all Sentry organizations that you can access.
+
+You can also edit `~/devdash/projects.json` in a text editor:
 
 ```json
 {
-  "sentryOrg": "example-org",
   "review": {
     "query": "is:open is:pr review-requested:example-user archived:false -label:dependencies"
   },
   "projects": [
-    { "name": "client-portal", "repos": ["example-org/client-portal-web"], "sentry": ["client-portal-web"] },
-    { "name": "booking-app", "repos": ["example-org/booking-app"], "sentry": ["booking-app"], "sentryOrg": "example-partner" },
+    { "name": "client-portal", "repos": ["example-org/client-portal-web"], "sentry": ["example-org/client-portal-web"] },
+    { "name": "booking-app", "repos": ["example-org/booking-app"], "sentry": ["example-partner/booking-app"] },
     { "name": "docs-site", "repos": ["example-org/docs-site"] }
   ]
 }
@@ -61,14 +66,10 @@ Edit `~/devdash/projects.json`. To open it, right-click the devdash toolbar icon
 
 | Field | Meaning |
 | --- | --- |
-| `sentryOrg` | The Sentry organization for all projects. |
 | `review.query` | Optional. The GitHub search for the "Review" count and link. Without it, devdash counts open pull requests that request your review. |
 | `projects[].name` | The name on the page. It is also part of the data file names, so use letters, digits, and dashes. |
 | `projects[].repos` | Optional. GitHub repositories as `owner/name`. devdash adds the counts of all repositories. |
-| `projects[].sentry` | Optional. Sentry project slugs. devdash adds the error counts of all projects. |
-| `projects[].sentryOrg` | Optional. A different Sentry organization for this project. |
-
-The order of `projects` is the order of the quiet rows.
+| `projects[].sentry` | Optional. Sentry projects as `organization/slug`. All Sentry projects of one devdash project must be in the same organization. devdash adds the error counts of all projects. |
 
 ## Update
 
@@ -80,7 +81,8 @@ The order of `projects` is the order of the quiet rows.
 - To see script errors, read `~/Library/Logs/devdash.log`.
 - To run the script one time by hand, run `~/devdash/fetch.sh`.
 - To check the agent, run `launchctl print gui/$(id -u)/dev.devdash.fetch`.
-- If "Open config" shows a notification instead of the editor, run `npm run setup` again.
+- If the options page shows "Cannot save", read the log. If the log has no new lines, run `npm run setup` again.
+- To get a new repository or Sentry project into the suggestions before the next daily update, delete `~/devdash/data/catalog-github.json` or `~/devdash/data/catalog-sentry.json`, then run `~/devdash/fetch.sh`.
 - If the top-right label is red, the script did not get new data in the last 6 minutes. Read the log.
 
 ## Development
