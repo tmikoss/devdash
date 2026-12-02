@@ -1,0 +1,16 @@
+{
+  "sentryOrg": "acme",
+  "projects": [
+    { "name": "billing-api", "repos": ["acme/billing-api"], "sentry": ["billing-api"] },
+    { "name": "marketing-site", "repos": ["acme/marketing-site"], "sentry": ["marketing-site"] },
+    { "name": "meter-readings", "repos": ["acme/meter-readings"], "sentry": ["meter-readings"] },
+    {
+      "name": "client-portal",
+      "repos": ["acme/client-portal-web", "acme/client-portal-api"],
+      "sentry": ["client-portal-web", "client-portal-api"]
+    },
+    { "name": "mobile-backend", "repos": ["acme/mobile-backend"], "sentry": ["mobile-backend"], "sentryOrg": "acme-eu" },
+    { "name": "ops-scripts", "repos": ["acme/ops-scripts"], "sentry": ["ops-scripts"] },
+    { "name": "docs-site", "repos": ["acme/docs-site"] }
+  ]
+}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New Tab</title>
+<link rel="preload" href="fonts/IBMPlexSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/IBMPlexSans-Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/IBMPlexSans-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/IBMPlexMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/IBMPlexMono-Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/IBMPlexMono-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="newtab.css">
+</head>
+<body>
+<div class="page">
+  <div id="updated" class="updated"></div>
+  <main class="column">
+    <div id="cards" class="cards"></div>
+    <div class="scroll">
+      <div class="table">
+        <div class="row header">
+          <div id="first-label">Projects</div>
+          <div class="head-num">Open PRs</div>
+          <div class="head-num">Dependabot</div>
+          <div class="sentry-head"><span class="sentry-title">Sentry · last 24 h</span><span class="today-head">today</span></div>
+        </div>
+        <div id="hot"></div>
+        <div id="quiet-label" class="quiet-label" hidden>Quiet</div>
+        <div id="quiet"></div>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="newtab.js"></script>
+</body>
+</html>

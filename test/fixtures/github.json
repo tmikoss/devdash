@@ -1,0 +1,70 @@
+{
+  "data": {
+    "r0": {
+      "nameWithOwner": "acme/billing-api",
+      "pullRequests": { "totalCount": 1 },
+      "vulnerabilityAlerts": { "totalCount": 0, "nodes": [] }
+    },
+    "r1": {
+      "nameWithOwner": "acme/marketing-site",
+      "pullRequests": { "totalCount": 2 },
+      "vulnerabilityAlerts": {
+        "totalCount": 5,
+        "nodes": [
+          { "securityVulnerability": { "severity": "LOW" } },
+          { "securityVulnerability": { "severity": "MODERATE" } },
+          { "securityVulnerability": { "severity": "CRITICAL" } },
+          { "securityVulnerability": { "severity": "MODERATE" } },
+          { "securityVulnerability": { "severity": "LOW" } }
+        ]
+      }
+    },
+    "r2": {
+      "nameWithOwner": "acme/meter-readings",
+      "pullRequests": { "totalCount": 0 },
+      "vulnerabilityAlerts": {
+        "totalCount": 1,
+        "nodes": [{ "securityVulnerability": { "severity": "LOW" } }]
+      }
+    },
+    "r3": {
+      "nameWithOwner": "acme/client-portal-web",
+      "pullRequests": { "totalCount": 2 },
+      "vulnerabilityAlerts": { "totalCount": 0, "nodes": [] }
+    },
+    "r4": {
+      "nameWithOwner": "acme/client-portal-api",
+      "pullRequests": { "totalCount": 1 },
+      "vulnerabilityAlerts": {
+        "totalCount": 2,
+        "nodes": [
+          { "securityVulnerability": { "severity": "HIGH" } },
+          { "securityVulnerability": { "severity": "MODERATE" } }
+        ]
+      }
+    },
+    "r5": {
+      "nameWithOwner": "acme/mobile-backend",
+      "pullRequests": { "totalCount": 0 },
+      "vulnerabilityAlerts": { "totalCount": 0, "nodes": [] }
+    },
+    "r6": {
+      "nameWithOwner": "acme/ops-scripts",
+      "pullRequests": { "totalCount": 0 },
+      "vulnerabilityAlerts": null
+    },
+    "r7": {
+      "nameWithOwner": "acme/docs-site",
+      "pullRequests": { "totalCount": 1 },
+      "vulnerabilityAlerts": { "totalCount": 0, "nodes": [] }
+    }
+  },
+  "errors": [
+    {
+      "type": "FORBIDDEN",
+      "path": ["r6", "vulnerabilityAlerts"],
+      "locations": [{ "line": 40, "column": 5 }],
+      "message": "Resource not accessible by integration"
+    }
+  ]
+}

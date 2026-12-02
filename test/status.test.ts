@@ -1,0 +1,275 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { describe, it } from "node:test";
+import { buildStatus } from "../src/status.ts";
+import type { Config, GithubRaw, MetaRaw, Project, RawFiles, ReviewRaw, Status } from "../src/types.ts";
+import { designHours, designSentry, designSentryProjects, timeseries, zeros } from "./fixtures/timeseries.ts";
+
+process.env.TZ = "Europe/Riga";
+
+const fixture = <T>(name: string): T =>
+  JSON.parse(readFileSync(new URL(`fixtures/${name}`, import.meta.url), "utf8"));
+
+const NOW = new Date("2026-12-02T13:02:00Z");
+
+function files(): RawFiles {
+  return {
+    meta: fixture<MetaRaw>("meta.json"),
+    review: fixture<ReviewRaw>("review.json"),
+    github: fixture<GithubRaw>("github.json"),
+    sentry: designSentry(NOW),
+    sentryProjects: { ...designSentryProjects },
+  };
+}
+
+const config = fixture<Config>("config.json");
+
+function project(status: Status, name: string): Project {
+  const found = status.projects.find((entry) => entry.name === name);
+  assert.ok(found, `project ${name} is missing`);
+  return found;
+}
+
+function singleProject(hours: number[], tail: number[]): Project {
+  const status = buildStatus(
+    { sentryOrg: "acme", projects: [{ name: "solo", sentry: ["solo"] }] },
+    { sentry: { solo: timeseries(NOW, hours, tail) }, sentryProjects: {} },
+    NOW,
+  );
+  const [only] = status.projects;
+  assert.ok(only);
+  return only;
+}
+
+describe("buildStatus on the fixture files", () => {
+  const status = buildStatus(config, files(), NOW);
+
+  it("puts spike projects first, then critical-only projects, then config order", () => {
+    assert.deepEqual(
+      status.projects.map((entry) => entry.name),
+      ["client-portal", "marketing-site", "billing-api", "meter-readings", "mobile-backend", "ops-scripts", "docs-site"],
+    );
+    assert.deepEqual(
+      status.projects.map((entry) => entry.attention),
+      [true, true, false, false, false, false, false],
+    );
+  });
+
+  it("writes the reason lines", () => {
+    assert.equal(project(status, "client-portal").reason, "Error spike · 19 in the last hour, usually under 1");
+    assert.equal(project(status, "marketing-site").reason, "1 critical Dependabot alert");
+    assert.equal(project(status, "billing-api").reason, null);
+  });
+
+  it("marks the spike buckets of a spiking project", () => {
+    const sentry = project(status, "client-portal").sentry;
+    assert.deepEqual(sentry?.series?.tail, [0, 1, 0, 2, 4, 12]);
+    assert.deepEqual(sentry?.series?.spikeBuckets, [4, 5]);
+    assert.deepEqual(sentry?.series?.hours, designHours.clientPortal);
+  });
+
+  it("counts today from Riga midnight, including the current partial bucket", () => {
+    assert.equal(project(status, "client-portal").sentry?.series?.today, 1 + 19 + 2);
+    assert.equal(project(status, "billing-api").sentry?.series?.today, 19 + 1);
+  });
+
+  it("sums PRs and alerts across repos and links them", () => {
+    const portal = project(status, "client-portal");
+    assert.deepEqual(portal.prs, {
+      open: 3,
+      link: "https://github.com/pulls?q=is%3Apr%20is%3Aopen%20repo%3Aacme%2Fclient-portal-web%20repo%3Aacme%2Fclient-portal-api",
+    });
+    assert.deepEqual(portal.dependabot, {
+      open: 2,
+      high: 1,
+      critical: 0,
+      link: "https://github.com/acme/client-portal-api/security/dependabot",
+    });
+    assert.equal(
+      portal.sentry?.link,
+      "https://acme.sentry.io/issues/?project=104&project=105&statsPeriod=24h",
+    );
+  });
+
+  it("uses the per-project Sentry org", () => {
+    assert.equal(
+      project(status, "mobile-backend").sentry?.link,
+      "https://acme-eu.sentry.io/issues/?project=201&statsPeriod=24h",
+    );
+  });
+
+  it("gives zero counts no link", () => {
+    assert.deepEqual(project(status, "meter-readings").prs, { open: 0, link: null });
+    assert.deepEqual(project(status, "billing-api").dependabot, { open: 0, high: 0, critical: 0, link: null });
+    assert.equal(project(status, "marketing-site").sentry?.link, null);
+  });
+
+  it("treats refused Dependabot alerts as unknown but keeps the PR count", () => {
+    const ops = project(status, "ops-scripts");
+    assert.equal(ops.dependabot, null);
+    assert.deepEqual(ops.prs, { open: 0, link: null });
+    assert.equal(status.health.dependabot.lastError, "Resource not accessible by integration");
+  });
+
+  it("leaves Sentry out for a project without Sentry config", () => {
+    assert.equal("sentry" in project(status, "docs-site"), false);
+  });
+
+  it("marks a Sentry source stale after 6 minutes", () => {
+    const ops = project(status, "ops-scripts").sentry;
+    assert.equal(ops?.stale, true);
+    assert.equal(ops?.lastSuccess, "2026-12-02T12:48:00Z");
+    assert.equal(project(status, "billing-api").sentry?.stale, false);
+    assert.deepEqual(status.health.sentry, {
+      lastSuccess: "2026-12-02T12:48:00Z",
+      stale: true,
+      lastError: "sentry api: 401 Unauthorized",
+    });
+    assert.equal(status.health.github.stale, false);
+  });
+
+  it("builds the review card", () => {
+    assert.deepEqual(status.cards, [
+      { id: "review", label: "Review", value: 2, link: "https://github.com/pulls/review-requested", stale: false },
+    ]);
+  });
+
+  it("stamps the generation time and the newest data time", () => {
+    assert.equal(status.generatedAt, "2026-12-02T13:02:00.000Z");
+    assert.equal(status.updatedAt, "2026-12-02T13:00:40.000Z");
+    assert.equal(status.staleAt, "2026-12-02T13:06:40.000Z");
+  });
+
+  it("flags the spike on the series", () => {
+    assert.equal(project(status, "client-portal").sentry?.series?.spike, true);
+    assert.equal(project(status, "billing-api").sentry?.series?.spike, false);
+  });
+});
+
+describe("buildStatus with failed sources", () => {
+  const previous = buildStatus(config, files(), NOW);
+  const later = new Date(NOW.getTime() + 2 * 60 * 1000);
+
+  it("keeps the previous GitHub data and marks it stale when github.json is missing", () => {
+    const status = buildStatus(config, { ...files(), github: undefined }, later, previous);
+    assert.deepEqual(project(status, "client-portal").prs, project(previous, "client-portal").prs);
+    assert.deepEqual(project(status, "marketing-site").dependabot, project(previous, "marketing-site").dependabot);
+    assert.equal(status.health.github.stale, true);
+    assert.equal(status.health.dependabot.stale, true);
+  });
+
+  it("keeps the previous Sentry series and marks it stale when the file is missing", () => {
+    const status = buildStatus(config, { ...files(), sentry: { ...files().sentry, "billing-api": undefined } }, later, previous);
+    const sentry = project(status, "billing-api").sentry;
+    assert.deepEqual(sentry?.series, project(previous, "billing-api").sentry?.series);
+    assert.equal(sentry?.stale, true);
+  });
+
+  it("keeps the previous review count when review.json is missing", () => {
+    const status = buildStatus(config, { ...files(), review: undefined }, later, previous);
+    assert.equal(status.cards[0]?.value, 2);
+    assert.equal(status.cards[0]?.stale, true);
+  });
+
+  it("marks everything stale and unknown on the very first run with no files", () => {
+    const status = buildStatus(config, { sentry: {}, sentryProjects: {} }, NOW);
+    assert.equal(status.cards[0]?.value, null);
+    assert.equal(status.updatedAt, null);
+    assert.equal(status.staleAt, null);
+    assert.equal(project(status, "billing-api").prs, null);
+    assert.equal(project(status, "billing-api").sentry?.series, null);
+    assert.equal(status.health.github.stale, true);
+    assert.equal(status.health.sentry.stale, true);
+  });
+
+  it("treats a repo that GitHub cannot resolve as unknown", () => {
+    const github = fixture<GithubRaw>("github.json");
+    assert.ok(github.data);
+    github.data.r4 = null;
+    github.errors = [{ type: "NOT_FOUND", path: ["r4"], message: "Could not resolve to a Repository" }];
+    const status = buildStatus(config, { ...files(), github }, NOW);
+    assert.equal(project(status, "client-portal").prs, null);
+    assert.equal(project(status, "client-portal").dependabot, null);
+    assert.equal(status.health.github.lastError, "Could not resolve to a Repository");
+  });
+
+  it("gives no Sentry link when a project ID file is missing", () => {
+    const { "acme/client-portal-api": _missing, ...sentryProjects } = files().sentryProjects;
+    const status = buildStatus(config, { ...files(), sentryProjects }, NOW);
+    assert.equal(project(status, "client-portal").sentry?.link, null);
+  });
+});
+
+describe("spike rules", () => {
+  it("needs at least 5 errors in the last hour", () => {
+    const solo = singleProject(zeros(23), [0, 0, 0, 0, 1, 3]);
+    assert.equal(solo.attention, false);
+    assert.deepEqual(solo.sentry?.series?.spikeBuckets, []);
+  });
+
+  it("needs at least 3 times the baseline", () => {
+    const steady = new Array<number>(23).fill(2);
+    assert.equal(singleProject(steady, [1, 1, 1, 1, 1, 0]).attention, false);
+    const spiking = singleProject(steady, [1, 1, 1, 1, 1, 1]);
+    assert.equal(spiking.attention, true);
+    assert.equal(spiking.reason, "Error spike · 6 in the last hour, usually about 2");
+  });
+
+  it("marks only buckets with at least 3 errors at 3 times the baseline rate", () => {
+    const steady = new Array<number>(23).fill(6);
+    const solo = singleProject(steady, [3, 3, 3, 0, 3, 6]);
+    assert.equal(solo.attention, true);
+    assert.deepEqual(solo.sentry?.series?.spikeBuckets, [0, 1, 2, 4, 5]);
+    const highBaseline = singleProject(new Array<number>(23).fill(8), [5, 5, 5, 0, 5, 5]);
+    assert.deepEqual(highBaseline.sentry?.series?.spikeBuckets, [0, 1, 2, 4, 5]);
+    const tooLow = singleProject(new Array<number>(23).fill(8), [3, 3, 3, 3, 3, 12]);
+    assert.deepEqual(tooLow.sentry?.series?.spikeBuckets, [5]);
+  });
+
+  it("shows the spike reason when a spiking project also has a critical alert", () => {
+    const github = fixture<GithubRaw>("github.json");
+    github.data?.r4?.vulnerabilityAlerts?.nodes.push({ securityVulnerability: { severity: "CRITICAL" } });
+    const status = buildStatus(config, { ...files(), github }, NOW);
+    assert.equal(status.projects[0]?.name, "client-portal");
+    assert.equal(project(status, "client-portal").dependabot?.critical, 1);
+    assert.equal(project(status, "client-portal").reason, "Error spike · 19 in the last hour, usually under 1");
+  });
+
+  it("does not move a project up for open PRs or high alerts", () => {
+    const github = fixture<GithubRaw>("github.json");
+    const billing = github.data?.r0;
+    assert.ok(billing?.vulnerabilityAlerts);
+    billing.pullRequests.totalCount = 9;
+    billing.vulnerabilityAlerts = { totalCount: 3, nodes: zeros(3).map(() => ({ securityVulnerability: { severity: "HIGH" } })) };
+    const status = buildStatus(config, { ...files(), github }, NOW);
+    assert.equal(project(status, "billing-api").attention, false);
+    assert.equal(project(status, "billing-api").dependabot?.high, 3);
+    assert.equal(status.projects[2]?.name, "billing-api");
+  });
+});
+
+describe("today in the local time zone (Europe/Riga in tests)", () => {
+  const todayAt = (now: Date, midnightHour: number): number | undefined => {
+    const hours = zeros(23);
+    hours[midnightHour - 1] = 1;
+    hours[midnightHour] = 100;
+    const status = buildStatus(
+      { sentryOrg: "acme", projects: [{ name: "solo", sentry: ["solo"] }] },
+      { sentry: { solo: timeseries(now, hours, zeros(6)) }, sentryProjects: {} },
+      now,
+    );
+    return status.projects[0]?.sentry?.series?.today;
+  };
+
+  it("starts at 22:00 UTC in winter", () => {
+    assert.equal(todayAt(new Date("2026-12-02T13:02:00Z"), 9), 100);
+  });
+
+  it("starts at 21:00 UTC in summer", () => {
+    assert.equal(todayAt(new Date("2026-07-01T10:02:00Z"), 11), 100);
+  });
+
+  it("uses the winter offset for midnight on the day clocks go forward", () => {
+    assert.equal(todayAt(new Date("2026-03-29T12:02:00Z"), 10), 100);
+  });
+});

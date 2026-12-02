@@ -1,0 +1,15 @@
+{
+  "sources": {
+    "review": { "lastSuccess": "2026-12-02T13:00:30Z", "lastError": null },
+    "github": { "lastSuccess": "2026-12-02T13:00:32Z", "lastError": null },
+    "sentry-billing-api": { "lastSuccess": "2026-12-02T13:00:40Z", "lastError": null },
+    "sentry-marketing-site": { "lastSuccess": "2026-12-02T13:00:40Z", "lastError": null },
+    "sentry-meter-readings": { "lastSuccess": "2026-12-02T13:00:40Z", "lastError": null },
+    "sentry-client-portal": { "lastSuccess": "2026-12-02T13:00:40Z", "lastError": null },
+    "sentry-mobile-backend": { "lastSuccess": "2026-12-02T13:00:40Z", "lastError": null },
+    "sentry-ops-scripts": {
+      "lastSuccess": "2026-12-02T12:48:00Z",
+      "lastError": { "at": "2026-12-02T13:00:41Z", "message": "sentry api: 401 Unauthorized" }
+    }
+  }
+}

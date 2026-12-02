@@ -1,0 +1,8 @@
+{
+  "sentryOrg": "example-org",
+  "projects": [
+    { "name": "client-portal", "repos": ["example-org/client-portal-web", "example-org/client-portal-api"], "sentry": ["client-portal-web", "client-portal-api"] },
+    { "name": "booking-app", "repos": ["example-org/booking-app"], "sentry": ["booking-app"], "sentryOrg": "example-partner" },
+    { "name": "docs-site", "repos": ["example-org/docs-site"] }
+  ]
+}

@@ -1,0 +1,14 @@
+[
+  {
+    "number": 87,
+    "repository": { "name": "billing-api", "nameWithOwner": "acme/billing-api" },
+    "title": "Add invoice export",
+    "url": "https://github.com/acme/billing-api/pull/87"
+  },
+  {
+    "number": 12,
+    "repository": { "name": "docs-site", "nameWithOwner": "acme/docs-site" },
+    "title": "Fix broken links",
+    "url": "https://github.com/acme/docs-site/pull/12"
+  }
+]
