@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "bash scripts/build.sh",
+    "deploy": "bash scripts/deploy.sh",
+    "setup": "bash scripts/setup.sh",
     "fixtures": "node scripts/fixtures.ts",
     "test": "node --test 'test/**/*.test.ts'",
     "typecheck": "tsc --noEmit"

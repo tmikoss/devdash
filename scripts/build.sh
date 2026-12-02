@@ -3,7 +3,7 @@ set -euo pipefail
 
 rm -rf dist
 tsc -p tsconfig.build.json
-cp static/manifest.json static/newtab.html static/newtab.css static/fetch.sh dist/
+cp static/manifest.json static/newtab.html static/newtab.css static/icon.png static/fetch.sh static/open-config.sh dist/
 if [ -f projects.json ]; then
   cp projects.json dist/
 fi
