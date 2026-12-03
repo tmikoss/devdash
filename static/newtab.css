@@ -35,14 +35,14 @@ a.hit:hover { background: #E1E8F5; }
 
 .scroll { overflow-x: auto; }
 .table {
-  min-width: 1044px; display: flex; flex-direction: column;
-  --prs: 96px; --dependabot: 150px; --builds: 96px; --jira: 96px; --sentry: minmax(360px, 2.6fr);
+  min-width: 1058px; display: flex; flex-direction: column;
+  --prs: 96px; --dependabot: 140px; --builds: 80px; --jira: 96px; --sentry: minmax(360px, 2.6fr);
 }
 
 .row {
   display: grid;
   grid-template-columns: minmax(200px, 1.5fr) var(--prs) var(--dependabot) var(--builds) var(--jira) var(--sentry);
-  column-gap: 16px;
+  column-gap: 12px;
   align-items: center;
 }
 /* An empty custom property substitutes to nothing, so the grid loses the track and its gap. */
