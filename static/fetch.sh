@@ -172,6 +172,9 @@ sentry_projects() {
     | [.name, (.sentry[0] | split("/")[0]), (.sentry | map(split("/")[1]) | join(" "))] | @tsv' "$CONFIG"
 }
 
+# The extension starts a run when the screen unlocks.
+[[ $(ioreg -n Root -d1) == *'"IOConsoleLocked" = Yes'* ]] && exit 0
+
 for tool in gh jq sentry twg; do
   command -v "$tool" > /dev/null || log "$tool is not on PATH ($PATH)"
 done

@@ -12,6 +12,7 @@ import type {
 } from "./types.ts";
 
 const ALARM = "refresh";
+const NATIVE_HOST = "dev.devdash.config";
 const SPIKE_BADGE_COLOR = "#D92D20";
 const REVIEW_BADGE_COLOR = "#1B3A80";
 
@@ -32,6 +33,18 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 chrome.runtime.onMessage.addListener((message) => {
   if (message === "refresh") void refresh();
 });
+
+chrome.idle.onStateChanged.addListener((state) => {
+  void fetchOnUnlock(state);
+});
+
+async function fetchOnUnlock(state: `${chrome.idle.IdleState}`): Promise<void> {
+  const { idleState } = await chrome.storage.session.get<{ idleState?: `${chrome.idle.IdleState}` }>("idleState");
+  await chrome.storage.session.set({ idleState: state });
+  if (state === "active" && idleState === "locked") {
+    await chrome.runtime.sendNativeMessage(NATIVE_HOST, { action: "fetch" });
+  }
+}
 
 async function readJson<T>(path: string): Promise<T | undefined> {
   try {

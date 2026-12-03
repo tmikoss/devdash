@@ -9,5 +9,5 @@
   "options_ui": { "page": "options.html", "open_in_tab": true },
   "background": { "service_worker": "background.js", "type": "module" },
   "action": { "default_title": "devdash", "default_icon": { "128": "icon.png" } },
-  "permissions": ["alarms", "storage", "nativeMessaging"]
+  "permissions": ["alarms", "idle", "storage", "nativeMessaging"]
 }

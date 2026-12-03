@@ -2,7 +2,7 @@
 
 devdash is a Chrome new tab page. It shows which projects need attention and how many pull requests wait for your review.
 
-A shell script runs every 2 minutes from launchd. It gets raw data with the `gh` and `sentry` CLIs and writes JSON files into the extension folder. The data includes open pull requests, Dependabot alerts, failed GitHub Actions builds, and Sentry errors. The extension reads these files, applies the rules, and draws the page from a local cache. No process stays running.
+A shell script runs every 2 minutes from launchd. It does not get data while the screen is locked, and it runs again when you unlock the screen. It gets raw data with the `gh` and `sentry` CLIs and writes JSON files into the extension folder. The data includes open pull requests, Dependabot alerts, failed GitHub Actions builds, and Sentry errors. The extension reads these files, applies the rules, and draws the page from a local cache. No process stays running.
 
 ## Requirements
 
@@ -39,7 +39,7 @@ A shell script runs every 2 minutes from launchd. It gets raw data with the `gh`
    npm run setup
    ```
 
-   The agent runs `~/devdash/fetch.sh` every 120 seconds and at login. The script writes its log to `~/Library/Logs/devdash.log`. The options page uses the native messaging host to save the configuration.
+   The agent runs `~/devdash/fetch.sh` every 120 seconds and at login. The script stops at once while the screen is locked. When you unlock the screen, the extension uses the native messaging host to start the script. This needs Chrome to be open. A wake from sleep without a screen lock does not start the script. The next 120-second run gets the data. The script writes its log to `~/Library/Logs/devdash.log`. The options page uses the native messaging host to save the configuration.
 
 ## Configuration
 

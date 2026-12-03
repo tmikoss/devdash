@@ -16,6 +16,9 @@ case "$(jq -r '.action' <<< "$message")" in
     jq '.payload' <<< "$message" > "$DIR/.projects.json.tmp" && mv "$DIR/.projects.json.tmp" "$CONFIG" && reply='{"ok":true}' \
       && launchctl kickstart "gui/$(id -u)/dev.devdash.fetch"
     ;;
+  fetch)
+    launchctl kickstart "gui/$(id -u)/dev.devdash.fetch" && reply='{"ok":true}'
+    ;;
 esac
 
 # Chrome native messaging frames each reply with its length as a 4-byte little-endian integer.
