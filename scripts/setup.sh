@@ -8,6 +8,9 @@ HOST_NAME="dev.devdash.config"
 AGENT="$HOME/Library/LaunchAgents/$AGENT_LABEL.plist"
 HOSTS_DIR="$HOME/Library/Application Support/Google/Chrome/NativeMessagingHosts"
 LOG="$HOME/Library/Logs/devdash.log"
+LOG_SIZE_KB="${DEVDASH_LOG_SIZE_KB:-1024}"
+LOG_COUNT="${DEVDASH_LOG_COUNT:-5}"
+NEWSYSLOG_CONF="/etc/newsyslog.d/devdash.conf"
 
 if [ ! -x "$TARGET/fetch.sh" ]; then
   echo "$TARGET/fetch.sh is missing. Run npm run deploy first." >&2
@@ -58,3 +61,8 @@ cat > "$HOSTS_DIR/$HOST_NAME.json" <<EOF
 }
 EOF
 echo "Registered native messaging host $HOST_NAME"
+
+sudo tee "$NEWSYSLOG_CONF" > /dev/null <<EOF
+$LOG $(id -un):$(id -gn) 644 $LOG_COUNT $LOG_SIZE_KB * NJ
+EOF
+echo "Wrote log rotation config $NEWSYSLOG_CONF"

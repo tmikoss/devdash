@@ -34,13 +34,15 @@ A shell script runs every 2 minutes from launchd. It does not get data while the
    2. Turn on "Developer mode".
    3. Click "Load unpacked" and select `~/devdash`.
 
-4. Register the launchd agent and the native messaging host:
+4. Register the launchd agent, the native messaging host, and the log rotation. Run this command in a terminal app, because `sudo` asks for your password:
 
    ```sh
    npm run setup
    ```
 
    The agent runs `~/devdash/fetch.sh` every 120 seconds and at login. The script stops at once while the screen is locked. When you unlock the screen, the extension uses the native messaging host to start the script. This needs Chrome to be open. A wake from sleep without a screen lock does not start the script. The next 120-second run gets the data. The script writes its log to `~/Library/Logs/devdash.log`. The options page uses the native messaging host to save the configuration.
+
+   The setup writes the log rotation config to `/etc/newsyslog.d/devdash.conf`. macOS rotates the log when it reaches 1024 KB and keeps 5 compressed old files. To change these values, set `DEVDASH_LOG_SIZE_KB` and `DEVDASH_LOG_COUNT` before you run `npm run setup`.
 
 ## Configuration
 
