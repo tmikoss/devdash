@@ -10,6 +10,7 @@ A shell script runs every 2 minutes from launchd. It does not get data while the
 - Node 26 (see `.nvmrc`) to build
 - `gh`, signed in with `gh auth login`
 - `sentry` from cli.sentry.dev, signed in with `sentry auth login`
+- `twg`, the Atlassian Teamwork Graph CLI, signed in with `twg login`. Only the Jira column needs it.
 - `jq`
 
 ## Install
